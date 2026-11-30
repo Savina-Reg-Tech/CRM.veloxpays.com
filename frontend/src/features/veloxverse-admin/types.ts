@@ -2228,3 +2228,113 @@ export interface CustomerCountry {
   countrySource: 'customer' | 'admin' | null
   countryUpdatedAt: string | null
 }
+
+// ── Flight bookings (TravelFusion) — review queue + staff close (/admin/travel/flight-bookings) ──
+export type FlightBookingStatus =
+  | 'PENDING'
+  | 'BOOKING_IN_PROGRESS'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'DUPLICATE'
+  | 'UNCONFIRMED'
+  | 'REFUNDED'
+  | 'CANCELLED'
+
+export interface FlightBookingRow {
+  orderNo: string
+  status: FlightBookingStatus
+  needsReview: boolean
+  /** Kept by VeloxVerse after a booking is closed — only current while `needsReview`. */
+  reviewReason: string | null
+  reviewFlaggedAt: string | null
+  /** The close actions are shown only when true. */
+  canResolve: boolean
+  cannotResolveReason: string | null
+  customer: { userId: string; email: string | null; name: string | null }
+  origin: string
+  destination: string
+  /** Calendar date (YYYY-MM-DD) — never shifted by timezone. */
+  departureDate: string
+  returnDate: string | null
+  airline: string | null
+  airlineCode: string | null
+  supplier: string | null
+  cabinClass: string
+  travellers: { adults: number; children: number; infants: number }
+  fare: { amountCents: number; currency: string }
+  pnr: string | null
+  supplierBookingRef: string | null
+  tfBookingId: string | null
+  tfRoutingId: string
+  tfStatus: string | null
+  sentToAirlineAt: string | null
+  refundState: 'pending' | 'issued' | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FlightPassenger {
+  type: 'ADULT' | 'CHILD' | 'INFANT'
+  title: string
+  firstName: string
+  middleName: string | null
+  lastName: string
+  dateOfBirth: string
+  nationality: string | null
+  /** Already masked by VeloxVerse. */
+  passportNumber: string | null
+  email: string | null
+  phone: string | null
+}
+
+export interface FlightPayment {
+  id: string
+  status: string
+  /** Excludes any wallet credit — the order price is `amountCents + creditAppliedCents`. */
+  amountCents: number
+  currency: string
+  cardAmountCents: number | null
+  cardCurrency: string | null
+  creditAppliedCents: number
+}
+
+export interface FlightResolution {
+  outcome: 'SUCCEEDED' | 'FAILED'
+  note: string
+  byEmail: string | null
+  byUserId: string
+  at: string
+  previousStatus: string
+  reviewReason: string | null
+}
+
+export interface FlightBookingDetail extends FlightBookingRow {
+  passengers: FlightPassenger[]
+  payment: FlightPayment | null
+  startBookingError: string | null
+  resolution: FlightResolution | null
+}
+
+export interface FlightBookingListData {
+  bookings: FlightBookingRow[]
+  pagination: VVPagination
+  /** `needsReview` counts every flagged booking, whatever the filters. */
+  summary: { needsReview: number }
+}
+
+export interface FlightBookingListParams {
+  /** Only `true` is accepted — omit for all bookings. */
+  needsReview?: true
+  /** Comma list of statuses. */
+  status?: string
+  search?: string
+  /** ISO instants on `createdAt`; `to` is exclusive. */
+  from?: string
+  to?: string
+  page?: number
+  limit?: number
+}
+
+export type ResolveFlightBookingInput =
+  | { outcome: 'SUCCEEDED'; pnr: string; supplierBookingRef?: string; note: string; confirmedWithSupplier: true }
+  | { outcome: 'FAILED'; note: string; confirmedWithSupplier: true }

@@ -67,6 +67,14 @@
     "super_admin",
     "admin"
   ],
+  "/dashboard/veloxverse/flight-bookings": [
+    "super_admin",
+    "admin"
+  ],
+  "/dashboard/veloxverse/flight-bookings/:orderNo": [
+    "super_admin",
+    "admin"
+  ],
   "/dashboard/veloxverse/pickdrop/emails": [
     "super_admin",
     "admin"

@@ -40,6 +40,8 @@ const GUARDED_PATHS: Record<keyof typeof ROUTE_ROLES, readonly string[]> = {
     '/dashboard/veloxverse/lounge',
     '/dashboard/veloxverse/lounge-bookings/:visitId',
     '/dashboard/veloxverse/transfers',
+    '/dashboard/veloxverse/flight-bookings',
+    '/dashboard/veloxverse/flight-bookings/:orderNo',
     '/dashboard/veloxverse/pickdrop/emails',
     '/dashboard/veloxverse/pickdrop/emails/unmatched',
     '/dashboard/veloxverse/pickdrop/emails/history',

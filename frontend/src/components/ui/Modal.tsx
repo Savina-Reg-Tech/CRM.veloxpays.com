@@ -11,6 +11,8 @@ interface ModalProps {
   children: ReactNode
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Fill the whole screen on phones (below `sm`); a centred dialog on wider screens. */
+  fullScreenOnMobile?: boolean
 }
 
 const sizeClasses = {
@@ -18,6 +20,13 @@ const sizeClasses = {
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
+}
+
+const smSizeClasses = {
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-md',
+  lg: 'sm:max-w-lg',
+  xl: 'sm:max-w-2xl',
 }
 
 export default function Modal({
@@ -28,6 +37,7 @@ export default function Modal({
   children,
   footer,
   size = 'md',
+  fullScreenOnMobile = false,
 }: ModalProps) {
   const titleId = useId()
   const descriptionId = useId()
@@ -67,7 +77,7 @@ export default function Modal({
       }}
     >
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className={cn('fixed inset-0 z-50 flex items-center justify-center p-4', fullScreenOnMobile && 'p-0 sm:p-4')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -86,7 +96,11 @@ export default function Modal({
             'relative w-full bg-white rounded-2xl shadow-xl z-10',
             'flex flex-col max-h-[calc(100vh-2rem)]',
             'animate-in fade-in zoom-in-95 duration-200',
-            sizeClasses[size]
+            sizeClasses[size],
+            fullScreenOnMobile &&
+              'h-[100dvh] max-h-[100dvh] max-w-none rounded-none sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl',
+            // `max-w-none` above is for phones; the chosen size applies again from `sm`.
+            fullScreenOnMobile && smSizeClasses[size]
           )}
         >
           {/* Header */}

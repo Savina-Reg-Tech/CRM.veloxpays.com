@@ -278,6 +278,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     links: [{ label: 'Email templates', to: '/dashboard/veloxverse/settings/email-templates' }],
   },
 
+  {
+    id: 'flight-bookings',
+    section: 'VeloxVerse services',
+    title: 'Flight bookings',
+    summary: 'Check flagged flights and record the final outcome.',
+    page: '/dashboard/veloxverse/flight-bookings',
+    keywords: ['flight', 'travelfusion', 'airline', 'pnr', 'ticket', 'review', 'unconfirmed', 'duplicate', 'refund'],
+    steps: [
+      'Open Flight bookings. "Needs review" lists the flagged bookings, oldest first; "All bookings" lists every one. The red number in the menu is how many need review.',
+      'Open a booking and read "What to check". Copy the references under "Supplier references" and check with TravelFusion or the airline.',
+      '"Mark as succeeded" if the customer has a ticket: enter the PNR and a note. "Mark as failed and refund" if no ticket exists: the customer is refunded in full.',
+      'Both need the "I have checked this booking" box, email the customer and can\'t be undone. If there are no buttons, the page says why.',
+    ],
+    links: [{ label: 'Flight bookings', to: '/dashboard/veloxverse/flight-bookings' }],
+  },
+
   // ── VeloxVerse customers ─────────────────────────────────────────
   {
     id: 'app-users',

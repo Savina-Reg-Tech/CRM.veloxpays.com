@@ -107,7 +107,7 @@ describe('tour steps', () => {
       expect(ids(role).slice(0, 3)).toEqual(['welcome', 'menu-button', 'sidebar'])
       expect(ids(role).slice(-2)).toEqual(['notifications', 'user-menu'])
     }
-    expect(ids('admin').filter((id) => id.startsWith('nav:'))).toHaveLength(24)
+    expect(ids('admin').filter((id) => id.startsWith('nav:'))).toHaveLength(25)
   })
 
   it('every sidebar page has tour text', () => {

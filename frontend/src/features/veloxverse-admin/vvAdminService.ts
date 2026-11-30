@@ -31,6 +31,7 @@ import type {
   SystemHealth, ReconSummaryResponse, ReconRowsResponse, ReconRowFilters, ReconSupplier,
   AvailabilityOverview, AvailabilityRule, AvailabilityRuleInput, AvailabilityPreview, AvailabilityChange,
   AvailabilityChangeParams, CustomerCountry,
+  FlightBookingDetail, FlightBookingListData, FlightBookingListParams, ResolveFlightBookingInput,
 } from './types'
 import { limitOrZero } from './pointsLimits'
 import { billingParams } from './billingReports'
@@ -330,6 +331,26 @@ export const vvTransferService = {
     )
     const d = data.data
     return 'booking' in d && d.booking ? d.booking : (d as TransferCancelResult)
+  },
+}
+
+// ── Flight bookings (TravelFusion) — review queue + staff close ─────
+const FLIGHTS = `${VV}/admin/travel/flight-bookings`
+
+export const vvFlightBookingService = {
+  /** `needsReview` → the review queue, oldest first; otherwise every booking, newest first. */
+  async list(params: FlightBookingListParams = {}) {
+    const { data } = await api.get<VVResponse<FlightBookingListData>>(FLIGHTS, { params: cleanParams(params) })
+    return data.data
+  },
+  async getDetail(orderNo: string) {
+    const { data } = await api.get<VVResponse<FlightBookingDetail>>(`${FLIGHTS}/${encodeURIComponent(orderNo)}`)
+    return data.data
+  },
+  /** Records the final outcome (FAILED refunds the customer). Irreversible — never retried. */
+  async resolve(orderNo: string, input: ResolveFlightBookingInput) {
+    const { data } = await api.post<VVResponse<FlightBookingDetail>>(`${FLIGHTS}/${encodeURIComponent(orderNo)}/resolve`, input)
+    return data.data
   },
 }
 

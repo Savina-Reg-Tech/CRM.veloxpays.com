@@ -6,7 +6,8 @@ import { appRoutes } from '@/app/Router'
 import { ALL_ROLES } from './roles'
 import { SIDEBAR_CONFIG } from './sidebarConfig'
 import { ROUTE_ACCESS, canAccess } from './routeAccess'
-// Captured from Router.tsx *before* its RoleGuard roles moved into routeAccess.ts.
+// Captured from Router.tsx *before* its RoleGuard roles moved into routeAccess.ts; pages added
+// since are listed there too, so every change of who may open a page is a deliberate one.
 import baseline from './routeRoles.baseline.json'
 
 /** path → roles of the nearest enclosing <RoleGuard> (null = no guard), read from the live router. */

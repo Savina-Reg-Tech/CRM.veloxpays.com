@@ -86,6 +86,10 @@ exports[`Quick Guide topics > topic → roles (generated from canAccess) 1`] = `
     "super_admin",
     "admin",
   ],
+  "flight-bookings": [
+    "super_admin",
+    "admin",
+  ],
   "forms": [
     "super_admin",
     "admin",
