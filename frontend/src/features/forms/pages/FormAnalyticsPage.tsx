@@ -75,8 +75,8 @@ export default function FormAnalyticsPage() {
       )}
 
       {/* Daily chart */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex items-center gap-2">
             <TrendingUp size={18} className="text-indigo-500" />
             <h3 className="font-semibold text-gray-800">Submissions — Last 30 Days</h3>
@@ -171,7 +171,7 @@ export default function FormAnalyticsPage() {
 
       {/* Global submission breakdown */}
       {analytics?.globalStats && Object.keys(analytics.globalStats).length > 0 && (
-        <div className="bg-white rounded-2xl border border-gray-200 p-6">
+        <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6">
           <h3 className="font-semibold text-gray-800 mb-4">All-Form Submission Breakdown</h3>
           <div className="divide-y divide-gray-100">
             {Object.entries(analytics.globalStats).map(([k, v]) => (

@@ -234,8 +234,8 @@ export default function RuleEditorModal({ open, onClose, onSave, fields, steps, 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl z-10 flex flex-col max-h-[calc(100vh-2rem)]">
-        <div className="flex items-start justify-between p-6 border-b border-gray-100 shrink-0">
+      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl z-10 flex flex-col max-h-[calc(100dvh-2rem)]">
+        <div className="flex items-start justify-between p-4 sm:p-6 border-b border-gray-100 shrink-0">
           <div>
             <h2 className="text-base font-semibold text-gray-900">{initialRule ? 'Edit rule' : 'New rule'}</h2>
             <p className="text-sm text-gray-500 mt-0.5">IF the conditions below match, THEN run the actions.</p>
@@ -243,7 +243,7 @@ export default function RuleEditorModal({ open, onClose, onSave, fields, steps, 
           <button type="button" onClick={onClose} className="ml-4 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">✕</button>
         </div>
 
-        <div className="p-6 flex-1 min-h-0 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto space-y-5">
           {cycleError && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2">
               <AlertTriangle size={14} className="text-red-500 mt-0.5 shrink-0" />
@@ -285,11 +285,11 @@ export default function RuleEditorModal({ open, onClose, onSave, fields, steps, 
                 const targets = targetableFields(action.type, fields)
                 const target = fieldsById[action.fieldId]
                 return (
-                  <div key={action.id} className="flex items-center gap-2">
+                  <div key={action.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                     <select
                       value={action.type}
                       onChange={(e) => changeFieldActionType(action.id, e.target.value as keyof typeof FIELD_ACTION_LABELS)}
-                      className="flex-[1.1] min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      className="basis-full sm:basis-0 flex-[1.1] min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     >
                       {(Object.keys(FIELD_ACTION_LABELS) as (keyof typeof FIELD_ACTION_LABELS)[]).map((t) => <option key={t} value={t}>{FIELD_ACTION_LABELS[t]}</option>)}
                     </select>
@@ -302,7 +302,7 @@ export default function RuleEditorModal({ open, onClose, onSave, fields, steps, 
                       {targets.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.id)}</option>)}
                     </select>
                     {action.type === 'set_value' && (
-                      <div className="flex-1 min-w-0">
+                      <div className="order-last basis-full sm:order-none sm:basis-0 flex-1 min-w-0">
                         <FieldValueInput field={target} value={action.value} onChange={(v) => updateFieldAction(action.id, { value: v } as Partial<FieldRuleAction>)} />
                       </div>
                     )}

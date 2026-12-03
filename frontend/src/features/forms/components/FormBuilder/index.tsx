@@ -10,7 +10,7 @@
 
 import { useReducer, useEffect, useRef, useState } from 'react'
 import { nanoid } from 'nanoid'
-import { Palette, Pencil, GitBranch } from 'lucide-react'
+import { Palette, Pencil, GitBranch, Plus, X } from 'lucide-react'
 import FieldPalette from './FieldPalette'
 import FieldCanvas from './FieldCanvas'
 import FieldEditor from './FieldEditor'
@@ -365,6 +365,28 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+// ── Small-screen bottom sheet ─────────────────────────────────────
+/** A bottom sheet below `lg`; on desktop `lg:contents` removes the wrapper so
+ * the child sits in the three-column row exactly as before. */
+function MobileSheet({ title, open, onClose, children }: {
+  title: string
+  open: boolean
+  onClose: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <div className={`${open ? 'fixed inset-x-0 bottom-0 z-40 flex h-[70dvh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl' : 'hidden'} lg:contents`}>
+      <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-4 py-2 lg:hidden">
+        <p className="text-sm font-semibold text-gray-800">{title}</p>
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+          <X size={16} />
+        </button>
+      </div>
+      {children}
+    </div>
+  )
+}
+
 // ── Main component ────────────────────────────────────────────────
 interface FormBuilderProps {
   initialFormJson?: FormJson
@@ -390,6 +412,9 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
   const dragSource = useRef<{ kind: 'palette'; fieldType: FieldType } | { kind: 'canvas'; index: number } | null>(null)
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
   const [buttonsModalOpen, setButtonsModalOpen] = useState(false)
+  // Below the `lg` breakpoint the palette and field editor don't fit beside the
+  // canvas, so they open as bottom sheets. Has no visual effect on desktop.
+  const [sheet, setSheet] = useState<'palette' | 'editor' | null>(null)
 
   const selectedField = state.fields.find((f) => f.id === state.selectedId) ?? null
   const isMultiStep = state.steps.length > 0
@@ -496,13 +521,26 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
     dragSource.current = null
   }
 
+  // ── Small-screen handlers (touch can't rely on HTML5 drag and drop) ──
+  const handlePaletteTap = (fieldType: FieldType) => {
+    if (!window.matchMedia?.('(max-width: 1023px)').matches) return // desktop stays drag-only
+    dispatch({ type: 'ADD_FIELD', fieldType })
+    setSheet(null)
+  }
+
+  const handleStepMoveField = (localIndex: number, direction: -1 | 1) => {
+    const target = localIndex + direction
+    if (target < 0 || target >= visibleFields.length) return
+    dispatch({ type: 'MOVE_FIELD', fromIndex: localToGlobalIndex(localIndex), toIndex: localToGlobalIndex(target) })
+  }
+
   const handleDragEnd = () => {
     dragSource.current = null
     setDropTargetIndex(null)
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden rounded-xl border border-gray-200 bg-white">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
       {/* Build / Design top-level tabs — Design is form-wide (colors, radius,
           font), not per-step, so it lives above the step tabs and replaces
           the whole build area rather than living inside any one step. */}
@@ -576,7 +614,7 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
           Submit" step: its buttons are configured inline, inside the "On
           submission" panel below, alongside the message/redirect settings. */}
       {isMultiStep && !isOnSubmitStep && (
-        <div className="flex items-center justify-between px-4 py-1.5 bg-indigo-50/60 border-b border-gray-100 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-1.5 bg-indigo-50/60 border-b border-gray-100 shrink-0">
           <span className="text-xs text-gray-500">
             {activeStep?.buttons?.length
               ? `${activeStep.buttons.length} custom button${activeStep.buttons.length === 1 ? '' : 's'} on "${activeStep.title}"`
@@ -587,7 +625,7 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
           <button
             type="button"
             onClick={() => setButtonsModalOpen(true)}
-            className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            className="shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-700"
           >
             Customize buttons →
           </button>
@@ -607,17 +645,24 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
           onOpenButtonsModal={() => setButtonsModalOpen(true)}
         />
       ) : (
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+          {sheet && (
+            <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSheet(null)} />
+          )}
+
           {/* Left: Field palette */}
-          <FieldPalette onDragStart={handlePaletteDragStart} />
+          <MobileSheet title="Add field" open={sheet === 'palette'} onClose={() => setSheet(null)}>
+            <FieldPalette onDragStart={handlePaletteDragStart} onTap={handlePaletteTap} />
+          </MobileSheet>
 
           {/* Center: Canvas — shows only the active step's fields */}
           <FieldCanvas
             fields={visibleFields}
             selectedId={state.selectedId}
             dropTargetIndex={dropTargetIndex}
-            onSelect={(id) => dispatch({ type: 'SELECT', id })}
+            onSelect={(id) => { dispatch({ type: 'SELECT', id }); setSheet('editor') }}
             onRemove={(id) => dispatch({ type: 'REMOVE_FIELD', id })}
+            onMove={handleStepMoveField}
             onDragStart={handleCanvasDragStart}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
@@ -625,13 +670,25 @@ export default function FormBuilder({ initialFormJson, onChange, view, onViewCha
             onDragEnd={handleDragEnd}
           />
 
+          <div className="shrink-0 border-t border-gray-200 bg-white p-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSheet('palette')}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2.5 text-sm font-medium text-white"
+            >
+              <Plus size={15} /> Add field
+            </button>
+          </div>
+
           {/* Right: Field editor */}
-          <FieldEditor
-            field={selectedField}
-            onChange={(patch) => {
-              if (selectedField) dispatch({ type: 'UPDATE_FIELD', id: selectedField.id, patch })
-            }}
-          />
+          <MobileSheet title="Field settings" open={sheet === 'editor' && !!selectedField} onClose={() => setSheet(null)}>
+            <FieldEditor
+              field={selectedField}
+              onChange={(patch) => {
+                if (selectedField) dispatch({ type: 'UPDATE_FIELD', id: selectedField.id, patch })
+              }}
+            />
+          </MobileSheet>
         </div>
       )}
         </>

@@ -20,14 +20,15 @@ const PALETTE_FIELDS: { type: FieldType; label: string; icon: React.ElementType;
 
 interface FieldPaletteProps {
   onDragStart: (type: FieldType) => void
+  onTap: (type: FieldType) => void
 }
 
-export default function FieldPalette({ onDragStart }: FieldPaletteProps) {
+export default function FieldPalette({ onDragStart, onTap }: FieldPaletteProps) {
   return (
-    <div className="w-52 shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col">
+    <div className="w-full flex-1 min-h-0 lg:w-52 lg:flex-none lg:shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col">
       <div className="px-4 py-3 border-b border-gray-200">
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Fields</p>
-        <p className="text-xs text-gray-400 mt-0.5">Drag to add</p>
+        <p className="text-xs text-gray-400 mt-0.5"><span className="lg:hidden">Tap to add</span><span className="hidden lg:inline">Drag to add</span></p>
       </div>
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
         {PALETTE_FIELDS.map((item) => {
@@ -36,6 +37,7 @@ export default function FieldPalette({ onDragStart }: FieldPaletteProps) {
             <div
               key={item.type}
               draggable
+              onClick={() => onTap(item.type)}
               onDragStart={(e) => {
                 e.dataTransfer.setData('fieldType', item.type)
                 e.dataTransfer.effectAllowed = 'copy'

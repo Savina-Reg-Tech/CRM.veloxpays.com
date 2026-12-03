@@ -29,7 +29,7 @@ export default function StepTabs({
     return (
           <div
             key={step.id}
-            className={`group flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-all whitespace-nowrap ${
+            className={`group shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-all whitespace-nowrap ${
               i === activeStepIndex
                 ? isOnSubmit
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
@@ -72,7 +72,7 @@ export default function StepTabs({
             {/* Reorder + delete (only visible on hover) — not offered for the
                 reserved on-submit step, which is always pinned last. */}
             {!isOnSubmit && (
-              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity ml-1">
+              <div className={`${i === activeStepIndex ? 'flex' : 'hidden'} lg:flex items-center gap-0.5 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity ml-1`}>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onMove(i, i - 1) }}
@@ -110,7 +110,7 @@ export default function StepTabs({
   const onSubmitStep = onSubmitIndex !== -1 ? steps[onSubmitIndex] : null
 
   return (
-    <div className="flex items-center gap-1 px-4 py-2 bg-white border-b border-gray-200 overflow-x-auto shrink-0">
+    <div className="flex items-center gap-1 px-3 sm:px-4 py-2 bg-white border-b border-gray-200 overflow-x-auto shrink-0">
       <span className="text-xs font-semibold text-gray-400 mr-2 whitespace-nowrap">Steps:</span>
 
       {fieldStepEntries.map(([step, i]) => renderTab(step, i))}
@@ -121,7 +121,7 @@ export default function StepTabs({
       <button
         type="button"
         onClick={onAdd}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-gray-300 text-gray-400 hover:border-indigo-300 hover:text-indigo-500 text-xs transition-colors whitespace-nowrap"
+        className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-gray-300 text-gray-400 hover:border-indigo-300 hover:text-indigo-500 text-xs transition-colors whitespace-nowrap"
       >
         <Plus size={12} /> Add Step
       </button>

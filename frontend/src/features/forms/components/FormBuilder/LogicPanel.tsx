@@ -23,7 +23,7 @@ export default function LogicPanel({ fields, steps, rules, onChange }: LogicPane
 
   return (
     <div className="flex-1 overflow-hidden flex flex-col bg-gray-50">
-      <div className="px-6 pt-4 bg-gray-50 flex gap-1 shrink-0">
+      <div className="px-3 sm:px-6 pt-4 bg-gray-50 flex gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setTab('rules')}
@@ -49,7 +49,7 @@ export default function LogicPanel({ fields, steps, rules, onChange }: LogicPane
       {tab === 'rules' || !hasSteps ? (
         <RulesPanel fields={fields} steps={steps} rules={rules} onChange={onChange} />
       ) : (
-        <div className="flex-1 overflow-auto bg-white border-t border-gray-200 p-6">
+        <div className="flex-1 overflow-auto bg-white border-t border-gray-200 p-3 sm:p-6">
           <FlowView steps={steps} rules={rules} fieldLabel={fieldLabel} />
         </div>
       )}

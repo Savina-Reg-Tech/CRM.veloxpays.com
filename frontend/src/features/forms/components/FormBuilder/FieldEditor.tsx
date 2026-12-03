@@ -42,7 +42,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 export default function FieldEditor({ field, onChange }: FieldEditorProps) {
   if (!field) {
     return (
-      <div className="w-64 shrink-0 border-l border-gray-200 bg-white flex flex-col items-center justify-center text-center p-6">
+      <div className="w-full flex-1 min-h-0 lg:w-64 lg:flex-none lg:shrink-0 border-l border-gray-200 bg-white flex flex-col items-center justify-center text-center p-6">
         <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-3">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400">
             <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
@@ -57,7 +57,7 @@ export default function FieldEditor({ field, onChange }: FieldEditorProps) {
   const hasOptions = ['dropdown', 'radio', 'checkbox'].includes(field.type)
 
   return (
-    <div className="w-64 shrink-0 border-l border-gray-200 bg-white flex flex-col">
+    <div className="w-full flex-1 min-h-0 lg:w-64 lg:flex-none lg:shrink-0 border-l border-gray-200 bg-white flex flex-col">
       <div className="px-4 py-3 border-b border-gray-200">
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Edit Field</p>
         <p className="text-sm font-medium text-gray-700 mt-0.5 capitalize">{field.type} Field</p>
@@ -155,7 +155,7 @@ export default function FieldEditor({ field, onChange }: FieldEditorProps) {
                       options[i] = e.target.value
                       onChange({ options })
                     }}
-                    className="flex-1 px-2 py-1 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                    className="flex-1 min-w-0 px-2 py-1 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-300"
                     placeholder={`Option ${i + 1}`}
                   />
                   <button

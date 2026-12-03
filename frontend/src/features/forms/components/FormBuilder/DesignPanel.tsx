@@ -119,9 +119,9 @@ export default function DesignPanel({ theme, onChange, onApplyTemplate, onSwitch
 
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50">
-      <div className="mx-auto max-w-6xl p-6">
+      <div className="mx-auto max-w-6xl p-3 sm:p-6">
         {/* Page header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50">
               <Palette size={17} className="text-indigo-600" />
@@ -165,14 +165,14 @@ export default function DesignPanel({ theme, onChange, onApplyTemplate, onSwitch
 
               <div className="p-4 space-y-3">
                 {saveOpen && (
-                  <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
                     <input
                       type="text"
                       value={templateName}
                       onChange={(e) => setTemplateName(e.target.value)}
                       placeholder="Template name"
                       autoFocus
-                      className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      className="min-w-0 basis-full sm:basis-0 flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     />
                     <button
                       type="button"

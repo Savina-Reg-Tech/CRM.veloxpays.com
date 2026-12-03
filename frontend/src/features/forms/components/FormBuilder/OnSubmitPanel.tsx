@@ -69,12 +69,12 @@ export default function OnSubmitPanel({ step, fields, steps, onChange, buttonsCo
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-gray-50 p-6">
+    <div className="flex-1 overflow-y-auto bg-gray-50 p-3 sm:p-6">
       <div className="max-w-lg mx-auto space-y-6">
         {/* Conditional outcomes — evaluated first, in order; the base
             picker below is the fallback when none match (or none exist). */}
         <section className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-gray-100">
             <div className="flex items-center gap-2">
               <GitBranch size={15} className="text-gray-400" />
               <div>

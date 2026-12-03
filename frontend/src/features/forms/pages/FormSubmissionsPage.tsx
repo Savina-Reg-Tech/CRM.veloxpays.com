@@ -50,7 +50,7 @@ export default function FormSubmissionsPage() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => navigate('/dashboard/forms')} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
           <ArrowLeft size={18} />
         </button>
@@ -59,7 +59,7 @@ export default function FormSubmissionsPage() {
           <p className="text-sm text-gray-500">{form?.name ?? '—'}</p>
         </div>
         {/* Filter + Export */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(0) }}
@@ -81,14 +81,14 @@ export default function FormSubmissionsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
         {isLoading ? (
           <div className="p-10 text-center text-gray-400 text-sm">Loading…</div>
         ) : submissions.length === 0 ? (
           <div className="p-12 text-center text-gray-400 text-sm">No submissions found.</div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
+          <table className="block w-full text-sm md:table">
+            <thead className="hidden md:table-header-group bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Email</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
@@ -98,22 +98,22 @@ export default function FormSubmissionsPage() {
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="block md:table-row-group divide-y divide-gray-100">
               {submissions.map((sub) => (
                 <Fragment key={sub.id}>
-                  <tr className="hover:bg-gray-50">
-                    <td className="px-5 py-3 text-gray-700">{sub.email ?? '—'}</td>
-                    <td className="px-5 py-3">
+                  <tr className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 md:table-row md:p-0 hover:bg-gray-50">
+                    <td className="block md:table-cell md:px-5 md:py-3 text-gray-700 basis-full min-w-0 break-all">{sub.email ?? '—'}</td>
+                    <td className="block md:table-cell md:px-5 md:py-3 ">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_COLORS[sub.status] ?? ''}`}>
                         {sub.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3"><SpamScoreBar score={sub.spam_score} /></td>
-                    <td className="px-5 py-3 text-gray-500">
+                    <td className="block md:table-cell md:px-5 md:py-3 before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Spam_score'] md:before:content-none flex items-center md:table-cell"><SpamScoreBar score={sub.spam_score} /></td>
+                    <td className="block md:table-cell md:px-5 md:py-3 text-gray-500 before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Time'] md:before:content-none">
                       {sub.time_taken_seconds != null ? `${Number(sub.time_taken_seconds).toFixed(1)}s` : '—'}
                     </td>
-                    <td className="px-5 py-3 text-gray-400 text-xs">{new Date(sub.created_at).toLocaleString()}</td>
-                    <td className="px-5 py-3 text-right">
+                    <td className="block md:table-cell md:px-5 md:py-3 text-gray-400 text-xs basis-full">{new Date(sub.created_at).toLocaleString()}</td>
+                    <td className="block md:table-cell md:px-5 md:py-3 text-right ml-auto md:ml-0">
                       <button
                         onClick={() => setExpanded(expanded === sub.id ? null : sub.id)}
                         className="text-xs text-indigo-600 hover:text-indigo-700"
@@ -123,8 +123,8 @@ export default function FormSubmissionsPage() {
                     </td>
                   </tr>
                   {expanded === sub.id && (
-                    <tr>
-                      <td colSpan={6} className="px-5 pb-4 bg-gray-50">
+                    <tr className="block md:table-row">
+                      <td colSpan={6} className="block md:table-cell md:px-5 md:pb-4 bg-gray-50 px-4 pb-4 min-w-0 [overflow-wrap:anywhere]">
                         {sub.vv_pass_status && (
                           <p className="pt-3 text-xs text-gray-400">
                             VeloxVerse pass: {sub.vv_pass_status.replace('_', ' ')}

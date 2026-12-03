@@ -164,9 +164,9 @@ export default function FormBuilderPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)] -m-4 sm:-m-6">
+    <div className="flex flex-col h-[calc(100dvh-5rem)] -m-4 sm:-m-6">
       {/* Toolbar */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 sm:py-3 bg-white border-b border-gray-200 shrink-0">
         <button
           onClick={() => navigate('/dashboard/forms')}
           className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors"
@@ -179,7 +179,7 @@ export default function FormBuilderPage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Form name…"
-          className="flex-1 max-w-xs text-base font-semibold bg-transparent border-0 focus:outline-none text-gray-900 placeholder-gray-400"
+          className="min-w-0 basis-[calc(100%-3rem)] sm:basis-0 flex-1 sm:max-w-xs text-base font-semibold bg-transparent border-0 focus:outline-none text-gray-900 placeholder-gray-400"
         />
 
         {/* Status selector */}
@@ -208,7 +208,7 @@ export default function FormBuilderPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-1.5 rounded-xl transition-colors"
+          className="ml-auto sm:ml-0 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-1.5 rounded-xl transition-colors"
         >
           <Save size={14} />
           {saving ? 'Saving…' : 'Save'}
@@ -221,7 +221,7 @@ export default function FormBuilderPage() {
       )}
 
       {/* Main area */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         {preview ? (
           /* Live preview pane */
           (() => {
@@ -269,18 +269,18 @@ export default function FormBuilderPage() {
             const showPreviewThankYou = isPreviewOnSubmitStep && !hasCustomButtons && !isPreviewRedirect
 
             return (
-              <div className="flex-1 overflow-y-auto flex items-start justify-center p-10" style={themePageStyle(theme)}>
-                <div className="w-full max-w-lg shadow-lg overflow-hidden" style={themeCardStyle(theme)}>
+              <div className="flex-1 overflow-y-auto flex items-start justify-center p-3 sm:p-10" style={themePageStyle(theme)}>
+                <div className="w-full max-w-lg h-fit shadow-lg overflow-hidden" style={themeCardStyle(theme)}>
                   {/* Header — hidden when the Design tab's "Show form title
                       & description" toggle is off, mirroring the live form. */}
                   {theme.showHeader && (
-                    <div className="px-8 py-6" style={themeHeaderStyle(theme)}>
+                    <div className="px-5 sm:px-8 py-5 sm:py-6" style={themeHeaderStyle(theme)}>
                       <h2 className="text-xl font-bold" style={themeHeaderTextStyle(theme)}>{name || 'Untitled Form'}</h2>
                       {description && <p className="text-sm mt-1" style={{ ...themeHeaderTextStyle(theme), opacity: 0.85 }}>{description}</p>}
                     </div>
                   )}
 
-                  <div className="px-8 py-6 space-y-5">
+                  <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-5">
                     {isPreviewRedirect ? (
                       /* A redirect action navigates the browser away
                          immediately on real submission — nothing to fill in
@@ -315,7 +315,7 @@ export default function FormBuilderPage() {
                         row.kind === 'full' ? (
                           row.field.type !== 'hidden' && <PreviewField key={row.field.id} field={row.field} theme={theme} />
                         ) : (
-                          <div key={i} className="grid grid-cols-2 gap-4">
+                          <div key={i} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {row.fields.map((f) => <PreviewField key={f.id} field={f} theme={theme} />)}
                           </div>
                         )
@@ -335,7 +335,7 @@ export default function FormBuilderPage() {
                         )}
                         {stepButtons && stepButtons.length > 0 ? (
                           <div className="flex-1 flex flex-col gap-2">
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                               {stepButtons.map((b) => (
                                 <button
                                   key={b.id}
@@ -405,7 +405,7 @@ export default function FormBuilderPage() {
           })()
         ) : (
           /* Builder */
-          <div className="flex-1 overflow-hidden flex flex-col">
+          <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
             {/* Settings tabs */}
             <div className="px-4 pt-2 bg-white border-b border-gray-100 flex gap-4 shrink-0">
               <button
@@ -433,7 +433,7 @@ export default function FormBuilderPage() {
 
             {/* General settings bar */}
             {settingsTab === 'general' && (
-              <div className="px-4 py-2 bg-white border-b border-gray-100 flex items-center gap-4 shrink-0">
+              <div className="px-4 py-2 bg-white border-b border-gray-100 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 shrink-0">
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-medium text-gray-500">Submit Label</label>
                   <input
@@ -442,12 +442,12 @@ export default function FormBuilderPage() {
                     className="text-sm border border-gray-200 rounded-lg px-2 py-1 w-32 focus:outline-none focus:ring-1 focus:ring-indigo-300"
                   />
                 </div>
-                <div className="flex items-center gap-2 flex-1">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <label className="text-xs font-medium text-gray-500 whitespace-nowrap">Success Message</label>
                   <input
                     value={successMsg}
                     onChange={(e) => setSuccessMsg(e.target.value)}
-                    className="text-sm border border-gray-200 rounded-lg px-2 py-1 flex-1 focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                    className="text-sm border border-gray-200 rounded-lg px-2 py-1 flex-1 min-w-0 focus:outline-none focus:ring-1 focus:ring-indigo-300"
                   />
                 </div>
               </div>
@@ -455,7 +455,7 @@ export default function FormBuilderPage() {
 
             {/* Notification settings panel */}
             {settingsTab === 'notifications' && (
-              <div className="px-6 py-4 bg-white border-b border-gray-100 space-y-5 shrink-0 max-h-72 overflow-y-auto">
+              <div className="px-4 sm:px-6 py-4 bg-white border-b border-gray-100 space-y-5 shrink-0 max-h-[35dvh] sm:max-h-72 overflow-y-auto">
                 {/* Admin notification */}
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 cursor-pointer">
@@ -500,7 +500,7 @@ export default function FormBuilderPage() {
                     <span className="text-sm font-semibold text-gray-700">Send confirmation email to submitter</span>
                   </label>
                   {autoRespond && (
-                    <div className="space-y-2 pl-12">
+                    <div className="space-y-2 sm:pl-12">
                       <p className="text-xs text-gray-400">Use <code className="bg-gray-100 px-1 rounded">{'{{name}}'}</code>, <code className="bg-gray-100 px-1 rounded">{'{{email}}'}</code> as tokens.</p>
                       <input
                         value={autoRespondSubject}
@@ -523,7 +523,7 @@ export default function FormBuilderPage() {
 
             {/* Webhooks settings panel */}
             {settingsTab === 'webhooks' && (
-              <div className="px-6 py-4 bg-white border-b border-gray-100 space-y-5 shrink-0 max-h-96 overflow-y-auto">
+              <div className="px-4 sm:px-6 py-4 bg-white border-b border-gray-100 space-y-5 shrink-0 max-h-[35dvh] sm:max-h-96 overflow-y-auto">
                 <WebhookRulesSection
                   fields={formJson.fields}
                   steps={formJson.steps ?? []}
@@ -539,7 +539,7 @@ export default function FormBuilderPage() {
             )}
 
             {/* The builder canvas */}
-            <div className="flex-1 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-hidden">
               <FormBuilder
                 initialFormJson={formJson}
                 // Merge rather than replace: FormBuilder's internal state

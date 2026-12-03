@@ -26,9 +26,9 @@ export default function EmbedModal({ open, onClose, embedCodes, isLoading }: Emb
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-gray-200">
           <div className="flex items-center gap-2">
             <Code2 size={18} className="text-indigo-600" />
             <h2 className="text-base font-semibold text-gray-800">Embed Form</h2>
@@ -36,7 +36,7 @@ export default function EmbedModal({ open, onClose, embedCodes, isLoading }: Emb
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {/* Public URL */}
           {embedCodes?.formUrl && (
             <div className="mb-5 p-3 bg-indigo-50 rounded-xl flex items-center gap-3">
@@ -56,7 +56,7 @@ export default function EmbedModal({ open, onClose, embedCodes, isLoading }: Emb
           )}
 
           {/* Tabs */}
-          <div className="flex gap-2 mb-4">
+          <div className="flex flex-wrap gap-2 mb-4">
             {(['iframe', 'js'] as const).map((t) => (
               <button
                 key={t}

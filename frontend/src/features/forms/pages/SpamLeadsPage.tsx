@@ -36,14 +36,14 @@ export default function SpamLeadsPage() {
           <h2 className="text-xl font-bold text-gray-900">Leads</h2>
           <p className="text-sm text-gray-500 mt-0.5">All captured leads from form submissions</p>
         </div>
-        <div className="flex gap-3">
-          <div className="relative">
+        <div className="flex w-full gap-3 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:flex-none">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(0) }}
               placeholder="Search email or name…"
-              className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 w-56"
+              className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 w-full sm:w-56"
             />
           </div>
           <select
@@ -60,14 +60,14 @@ export default function SpamLeadsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
         {isLoading ? (
           <div className="p-10 text-center text-gray-400 text-sm">Loading…</div>
         ) : leads.length === 0 ? (
           <div className="p-12 text-center text-gray-400 text-sm">No leads found.</div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
+          <table className="block w-full text-sm md:table">
+            <thead className="hidden md:table-header-group bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Lead</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Form</th>
@@ -78,29 +78,29 @@ export default function SpamLeadsPage() {
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="block md:table-row-group divide-y divide-gray-100">
               {leads.map((lead) => (
-                <tr key={lead.id} className="hover:bg-gray-50">
-                  <td className="px-5 py-3">
+                <tr key={lead.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 md:table-row md:p-0 hover:bg-gray-50">
+                  <td className="block md:table-cell md:px-5 md:py-3 basis-full min-w-0 break-all">
                     <p className="font-medium text-gray-900">{lead.name ?? '—'}</p>
                     <p className="text-xs text-gray-400">{lead.email ?? '—'}</p>
                   </td>
-                  <td className="px-5 py-3 text-gray-600 text-xs">{lead.form_name ?? '—'}</td>
-                  <td className="px-5 py-3">
+                  <td className="block md:table-cell md:px-5 md:py-3 text-gray-600 text-xs basis-full">{lead.form_name ?? '—'}</td>
+                  <td className="block md:table-cell md:px-5 md:py-3 ">
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_COLORS[lead.status]}`}>
                       {lead.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="block md:table-cell md:px-5 md:py-3 before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Spam_score'] md:before:content-none">
                     <span className={`text-xs font-bold ${lead.spam_score >= 61 ? 'text-red-500' : lead.spam_score >= 31 ? 'text-amber-500' : 'text-green-600'}`}>
                       {lead.spam_score}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-gray-500 text-xs">
+                  <td className="block md:table-cell md:px-5 md:py-3 text-gray-500 text-xs before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Time'] md:before:content-none">
                     {lead.time_taken_seconds != null ? `${Number(lead.time_taken_seconds).toFixed(1)}s` : '—'}
                   </td>
-                  <td className="px-5 py-3 text-gray-400 text-xs">{new Date(lead.created_at).toLocaleDateString()}</td>
-                  <td className="px-5 py-3">
+                  <td className="block md:table-cell md:px-5 md:py-3 text-gray-400 text-xs before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Created'] md:before:content-none">{new Date(lead.created_at).toLocaleDateString()}</td>
+                  <td className="block md:table-cell md:px-5 md:py-3 ml-auto md:ml-0">
                     <select
                       value={lead.status}
                       onChange={(e) => updateStatus.mutate({ id: lead.id, status: e.target.value as LeadStatus })}

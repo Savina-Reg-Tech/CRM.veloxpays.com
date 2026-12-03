@@ -87,7 +87,7 @@ export default function FormsListPage() {
       )}
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
         {isLoading ? (
           <div className="p-10 text-center text-gray-400 text-sm">Loading forms…</div>
         ) : isError ? (
@@ -105,8 +105,8 @@ export default function FormsListPage() {
             </button>
           </div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
+          <table className="block w-full text-sm md:table">
+            <thead className="hidden md:table-header-group bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Name</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
@@ -116,56 +116,56 @@ export default function FormsListPage() {
                 <th className="px-5 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="block md:table-row-group divide-y divide-gray-100">
               {forms.map((form) => (
-                <tr key={form.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-5 py-4">
+                <tr key={form.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 md:table-row md:p-0 hover:bg-gray-50 transition-colors">
+                  <td className="block md:table-cell md:px-5 md:py-4 basis-full min-w-0 break-words">
                     <div>
                       <p className="font-medium text-gray-900">{form.name}</p>
                       <p className="text-xs text-gray-400 mt-0.5">/{form.slug}</p>
                     </div>
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="block md:table-cell md:px-5 md:py-4 ">
                     <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${STATUS_COLORS[form.status]}`}>
                       {form.status}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-right font-medium text-gray-700">{form.total_submissions}</td>
-                  <td className="px-5 py-4 text-right font-medium text-gray-700">{form.total_leads}</td>
-                  <td className="px-5 py-4 text-gray-500 text-xs">{new Date(form.created_at).toLocaleDateString()}</td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="block md:table-cell md:px-5 md:py-4 text-right font-medium text-gray-700 before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Submissions'] md:before:content-none">{form.total_submissions}</td>
+                  <td className="block md:table-cell md:px-5 md:py-4 text-right font-medium text-gray-700 before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Leads'] md:before:content-none">{form.total_leads}</td>
+                  <td className="block md:table-cell md:px-5 md:py-4 text-gray-500 text-xs before:mr-1.5 before:text-xs before:font-normal before:text-gray-400 before:content-['Created'] md:before:content-none ml-auto md:ml-0">{new Date(form.created_at).toLocaleDateString()}</td>
+                  <td className="block md:table-cell md:px-5 md:py-4 basis-full border-t border-gray-100 pt-2 md:border-0">
+                    <div className="flex items-center justify-between md:justify-end gap-1">
                       <button
                         onClick={() => handleEmbed(form)}
-                        className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        className="p-2.5 md:p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                         title="Embed code"
                       >
                         <Code2 size={15} />
                       </button>
                       <button
                         onClick={() => navigate(`/dashboard/forms/analytics/${form.id}`)}
-                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-2.5 md:p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Analytics"
                       >
                         <BarChart2 size={15} />
                       </button>
                       <button
                         onClick={() => navigate(`/dashboard/forms/submissions/${form.id}`)}
-                        className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                        className="p-2.5 md:p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
                         title="Submissions"
                       >
                         <FileText size={15} />
                       </button>
                       <button
                         onClick={() => navigate(`/dashboard/forms/builder/${form.id}`)}
-                        className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                        className="p-2.5 md:p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                         title="Edit"
                       >
                         <Edit2 size={15} />
                       </button>
                       <button
                         onClick={() => handleDelete(form.id, form.name)}
-                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-2.5 md:p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                         title="Delete"
                         disabled={deleteMutation.isPending}
                       >

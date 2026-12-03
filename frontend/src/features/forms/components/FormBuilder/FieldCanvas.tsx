@@ -1,4 +1,4 @@
-import { GripVertical, Trash2, LayoutTemplate } from 'lucide-react'
+import { GripVertical, Trash2, LayoutTemplate, ChevronUp, ChevronDown } from 'lucide-react'
 import type { FormField } from '../../types'
 import { InlineLinks } from '../../utils/richText'
 
@@ -8,6 +8,7 @@ interface FieldCanvasProps {
   dropTargetIndex: number | null
   onSelect: (id: string) => void
   onRemove: (id: string) => void
+  onMove: (index: number, direction: -1 | 1) => void
   onDragStart: (index: number) => void
   onDragOver: (e: React.DragEvent, index: number) => void
   onDrop: (e: React.DragEvent, index: number) => void
@@ -79,24 +80,24 @@ function FieldPreview({ field }: { field: FormField }) {
 
 export default function FieldCanvas({
   fields, selectedId, dropTargetIndex,
-  onSelect, onRemove, onDragStart,
+  onSelect, onRemove, onMove, onDragStart,
   onDragOver, onDrop, onDropEmpty, onDragEnd,
 }: FieldCanvasProps) {
   return (
     <div
-      className="flex-1 overflow-y-auto bg-gray-50 p-6"
+      className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-gray-50 p-3 sm:p-6"
       onDragOver={(e) => { if (fields.length === 0) { e.preventDefault() } }}
       onDrop={fields.length === 0 ? onDropEmpty : undefined}
     >
       {fields.length === 0 ? (
         <div
-          className="h-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl text-gray-400"
+          className="h-full min-h-[200px] lg:min-h-[400px] px-4 text-center flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl text-gray-400"
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDropEmpty}
         >
           <LayoutTemplate size={40} className="mb-3 text-gray-300" />
-          <p className="font-medium text-gray-500">Drop fields here to build your form</p>
-          <p className="text-sm text-gray-400 mt-1">Drag fields from the left panel</p>
+          <p className="font-medium text-gray-500"><span className="lg:hidden">Tap “Add field” to build your form</span><span className="hidden lg:inline">Drop fields here to build your form</span></p>
+          <p className="hidden lg:block text-sm text-gray-400 mt-1">Drag fields from the left panel</p>
         </div>
       ) : (
         <div className="space-y-0">
@@ -128,13 +129,13 @@ export default function FieldCanvas({
                 onDragEnd={onDragEnd}
               >
                 {/* Drag handle */}
-                <div className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-300 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="hidden lg:block absolute left-2 top-1/2 -translate-y-1/2 text-gray-300 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity">
                   <GripVertical size={16} />
                 </div>
 
-                <div className="px-8 py-4">
+                <div className="px-4 lg:px-8 py-4">
                   {/* Label row */}
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="text-sm font-semibold text-gray-700">{field.label}</span>
                     {field.required && <span className="text-red-500 text-xs font-bold">*</span>}
                     <span className="ml-auto text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full capitalize">
@@ -153,9 +154,28 @@ export default function FieldCanvas({
                   )}
                 </div>
 
+                {/* Small screens: always-visible reorder + delete */}
+                <div className="flex justify-end gap-1 border-t border-gray-100 px-2 py-1 lg:hidden">
+                  <button type="button" aria-label="Move up" disabled={index === 0}
+                    onClick={(e) => { e.stopPropagation(); onMove(index, -1) }}
+                    className="p-2 text-gray-500 disabled:opacity-30">
+                    <ChevronUp size={16} />
+                  </button>
+                  <button type="button" aria-label="Move down" disabled={index === fields.length - 1}
+                    onClick={(e) => { e.stopPropagation(); onMove(index, 1) }}
+                    className="p-2 text-gray-500 disabled:opacity-30">
+                    <ChevronDown size={16} />
+                  </button>
+                  <button type="button" aria-label="Remove field"
+                    onClick={(e) => { e.stopPropagation(); onRemove(field.id) }}
+                    className="p-2 text-red-400">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+
                 {/* Delete button */}
                 <button
-                  className="absolute right-3 top-3 text-gray-300 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                  className="absolute right-3 top-3 hidden lg:block text-gray-300 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
                   onClick={(e) => { e.stopPropagation(); onRemove(field.id) }}
                   type="button"
                   title="Remove field"
@@ -175,7 +195,7 @@ export default function FieldCanvas({
 
           {/* Explicit drop zone below all fields */}
           <div
-            className="mt-2 h-12 flex items-center justify-center border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-sm"
+            className="mt-2 h-12 hidden lg:flex items-center justify-center border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-sm"
             onDragOver={(e) => onDragOver(e, fields.length)}
             onDrop={(e) => onDrop(e, fields.length)}
           >

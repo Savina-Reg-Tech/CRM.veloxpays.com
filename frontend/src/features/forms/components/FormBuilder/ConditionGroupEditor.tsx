@@ -138,11 +138,11 @@ export default function ConditionGroupEditor({
                   <div className="h-px flex-1 bg-gray-100" />
                 </div>
               )}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 <select
                   value={cond.fieldId}
                   onChange={(e) => changeFieldId(cond.id, e.target.value)}
-                  className="flex-[1.2] min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="basis-full sm:basis-0 flex-[1.2] min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 >
                   {fields.length === 0 && <option value="">No fields yet</option>}
                   {fields.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.id)}</option>)}
@@ -150,12 +150,12 @@ export default function ConditionGroupEditor({
                 <select
                   value={cond.operator}
                   onChange={(e) => changeOperator(cond.id, e.target.value as ConditionOperator, cond.value)}
-                  className="w-40 shrink-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="min-w-0 flex-1 sm:flex-none sm:w-40 sm:shrink-0 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
                 >
                   {ops.map((op) => <option key={op} value={op}>{OPERATOR_LABELS[op]}</option>)}
                 </select>
                 {showSingleValue && (
-                  <div className="flex-1 min-w-0">
+                  <div className="order-last basis-full sm:order-none sm:basis-0 flex-1 min-w-0">
                     <FieldValueInput field={field} value={cond.value ?? ''} onChange={(v) => updateCondition(cond.id, { value: v })} />
                   </div>
                 )}

@@ -125,9 +125,9 @@ export default function RulesPanel({ fields, steps, rules, onChange }: RulesPane
 
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50">
-      <div className="mx-auto max-w-4xl p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+      <div className="mx-auto max-w-4xl p-3 sm:p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 basis-60 items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50">
               <GitBranch size={17} className="text-indigo-600" />
             </div>
@@ -188,7 +188,7 @@ export default function RulesPanel({ fields, steps, rules, onChange }: RulesPane
                 key={rule.id}
                 className={`rounded-xl border bg-white p-3.5 transition-colors ${rule.enabled ? 'border-gray-200' : 'border-gray-100 bg-gray-50/60'}`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap sm:flex-nowrap items-start gap-3">
                   {/* Priority badge */}
                   <div
                     title={`Priority ${i + 1} — rules are checked in this order`}
@@ -207,7 +207,7 @@ export default function RulesPanel({ fields, steps, rules, onChange }: RulesPane
                     <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${rule.enabled ? 'translate-x-4' : ''}`} />
                   </button>
 
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 order-last basis-full sm:order-none sm:basis-0">
                     {rule.name && <p className={`text-sm font-semibold mb-1 ${rule.enabled ? 'text-gray-800' : 'text-gray-400'}`}>{rule.name}</p>}
                     <p className={`text-xs leading-relaxed ${rule.enabled ? 'text-gray-600' : 'text-gray-400'}`}>
                       <span className="font-bold text-indigo-500">IF</span>{' '}
@@ -218,7 +218,7 @@ export default function RulesPanel({ fields, steps, rules, onChange }: RulesPane
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="ml-auto sm:ml-0 flex items-center gap-0.5 shrink-0">
                     <button type="button" onClick={() => moveRule(i, -1)} disabled={i === 0} className="p-1 text-gray-300 hover:text-gray-600 disabled:opacity-30">
                       <ChevronUp size={14} />
                     </button>
