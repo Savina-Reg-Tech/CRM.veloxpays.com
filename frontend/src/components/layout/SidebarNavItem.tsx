@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import type { NavItem } from '@/types'
 import { usePickdropBadge } from '@/features/veloxverse-admin/hooks/usePickdropEmails'
 import { useFlightReviewBadge } from '@/features/veloxverse-admin/hooks/useVVFlightBookings'
+import { useCancellationBadge } from '@/features/veloxverse-admin/hooks/useVVFlightCancellations'
 import { navTarget } from '@/features/onboarding/targets'
 
 interface Props {
@@ -41,6 +42,12 @@ function FlightReviewBadge({ collapsed }: { collapsed: boolean }) {
   return <CountBadge total={total} label={`${total} need review`} collapsed={collapsed} />
 }
 
+/** Cancellations waiting on a person: open requests, unconfirmed ones and refunds to settle. */
+function FlightCancellationsBadge({ collapsed }: { collapsed: boolean }) {
+  const total = useCancellationBadge()
+  return <CountBadge total={total} label={`${total} need action`} collapsed={collapsed} />
+}
+
 export default function SidebarNavItem({ item, collapsed = false, onClick }: Props) {
   const Icon = item.icon
 
@@ -72,6 +79,7 @@ export default function SidebarNavItem({ item, collapsed = false, onClick }: Pro
           {!collapsed && item.label}
           {item.badge === 'pickdropEmails' && <PickdropEmailsBadge collapsed={collapsed} />}
           {item.badge === 'flightReview' && <FlightReviewBadge collapsed={collapsed} />}
+          {item.badge === 'flightCancellations' && <FlightCancellationsBadge collapsed={collapsed} />}
         </>
       )}
     </NavLink>

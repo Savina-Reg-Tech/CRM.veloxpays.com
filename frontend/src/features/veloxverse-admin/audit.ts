@@ -329,14 +329,31 @@ export interface AuditErrorInfo {
   forbidden: boolean
   notFound: boolean
   fieldErrors: Array<{ field: string; message: string }>
+  /** Machine code such as `PREVIEW_CHANGED`, when VeloxVerse sends one. */
+  code?: string
+  /** Extra data sent with the error (e.g. the new `preview`). */
+  details?: unknown
 }
 
 const FORBIDDEN_MESSAGE = 'You do not have permission to access this resource.'
 
 /** Reads the VeloxVerse error body (message, requestId, field errors) instead of axios's generic text. */
 export function auditError(err: unknown, fallback = 'Something went wrong.'): AuditErrorInfo {
-  const res = (err as { response?: { status?: number; data?: { message?: string; requestId?: string; errors?: Array<{ field: string; message: string }> } } })
-    ?.response
+  const res = (
+    err as {
+      response?: {
+        status?: number
+        data?: {
+          message?: string
+          requestId?: string
+          errors?: Array<{ field: string; message: string }>
+          code?: string
+          details?: unknown
+          error?: { code?: string; details?: unknown }
+        }
+      }
+    }
+  )?.response
   const message = res?.data?.message || (err instanceof Error && !res ? err.message : '') || fallback
   return {
     message,
@@ -345,6 +362,8 @@ export function auditError(err: unknown, fallback = 'Something went wrong.'): Au
     forbidden: res?.status === 403 || (res?.status === 502 && message === FORBIDDEN_MESSAGE),
     notFound: res?.status === 404,
     fieldErrors: res?.data?.errors ?? [],
+    code: res?.data?.code ?? res?.data?.error?.code,
+    details: res?.data?.details ?? res?.data?.error?.details,
   }
 }
 

@@ -3,6 +3,7 @@ import {
   EMPTY_RESOLVE_FORM,
   flightBookingPath,
   flightStatusMeta,
+  listPrice,
   refundPreview,
   relativeTime,
   resolveBody,
@@ -10,7 +11,7 @@ import {
   resolvedToast,
   reviewReasonInfo,
 } from './flightBookings'
-import type { FlightBookingDetail, FlightPayment } from './types'
+import type { FlightBookingDetail, FlightPayment, FlightPricing } from './types'
 
 const payment = (over: Partial<FlightPayment> = {}): FlightPayment => ({
   id: 'p1',
@@ -83,6 +84,47 @@ describe('refundPreview', () => {
     expect(refundPreview(null).kind).toBe('check')
     for (const status of ['REFUNDED', 'REFUNDING', 'FAILED', 'INITIATED']) expect(refundPreview(payment({ status })).kind, status).toBe('check')
     expect(refundPreview(payment({ status: 'FULFILLING' })).kind).toBe('full')
+  })
+})
+
+describe('refundPreview with pricing', () => {
+  const plain = (...a: Parameters<typeof refundPreview>) => JSON.parse(JSON.stringify(refundPreview(...a)).replace(/\s/g, ' '))
+  const pricing = (over: Partial<FlightPricing> = {}): FlightPricing => ({
+    airline: { amountCents: 100_000, currency: 'INR' },
+    approved: { amountCents: 50_000, currency: 'USD' },
+    credit: { amountCents: 10_000, currency: 'USD' },
+    payment: { amountCents: 40_000, currency: 'USD' },
+    card: { amountCents: 62_000, currency: 'AUD' },
+    paymentState: 'paid',
+    refunds: [],
+    historical: false,
+    ...over,
+  })
+
+  it('refunds the full approved total, not only the card portion', () => {
+    const r = plain(payment({ currency: 'USD', amountCents: 40_000, creditAppliedCents: 10_000 }), pricing())
+    expect(r).toEqual({
+      kind: 'full',
+      total: 'USD 500.00',
+      breakdown: 'AUD 620.00 to the card. USD 100.00 as account credit.',
+    })
+  })
+
+  it('falls back to the payment for a historical booking', () => {
+    const r = plain(payment(), pricing({ approved: null, historical: true }))
+    expect(r.total).toBe('AUD 450.00')
+  })
+})
+
+describe('listPrice', () => {
+  const fare = { amountCents: 100_000, currency: 'INR' }
+  it('shows the customer total with the airline fare under it', () => {
+    const p = listPrice({ fare, pricing: { approved: { amountCents: 5_000, currency: 'USD' }, airline: fare } as FlightPricing })
+    expect(p.main).toContain('50.00')
+    expect(p.sub).toContain('Airline fare')
+  })
+  it('shows only the labelled airline fare when there is no approved total', () => {
+    expect(listPrice({ fare })).toMatchObject({ sub: 'Airline fare' })
   })
 })
 

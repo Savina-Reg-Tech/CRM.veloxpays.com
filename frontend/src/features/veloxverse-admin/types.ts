@@ -2240,6 +2240,57 @@ export type FlightBookingStatus =
   | 'REFUNDED'
   | 'CANCELLED'
 
+export interface FlightMoney {
+  amountCents: number
+  currency: string
+}
+
+export interface FlightRefund {
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED'
+  total: FlightMoney
+  credit: FlightMoney | null
+  card: FlightMoney | null
+  at: string | null
+}
+
+/** Five different amounts — never add them up or relabel one as another. */
+export interface FlightPricing {
+  /** 1. The airline's fare, in the airline's currency. */
+  airline: FlightMoney
+  /** 2. The total the customer approved, in their currency. null = booked before this was recorded. */
+  approved: FlightMoney | null
+  /** 3. Account credit applied (customer currency). */
+  credit: FlightMoney | null
+  /** 4. Actually paid in the customer's currency = approved − credit. null if nothing was taken. */
+  payment: FlightMoney | null
+  /** 5. Charged to the card, in AUD. null for credit-only or not charged. */
+  card: FlightMoney | null
+  paymentState: 'none' | 'not_charged' | 'paid' | 'refunding' | 'refunded'
+  refunds: FlightRefund[]
+  /** true when `approved` is null. */
+  historical: boolean
+}
+
+/** Staff only — never show to customers. */
+export interface FlightChargeDetails {
+  /** AUD per 1 unit of the customer currency, as charged. */
+  fxRate: number | null
+  fxRateAt: string | null
+  fxProvider: string | null
+  approvedAt: string | null
+  approvedAuto: boolean | null
+  ratePinnedAt: string | null
+  estimateShown: {
+    amountCents: number
+    currency: string | null
+    fxRate: number | null
+    fxRateAt: string | null
+    shownAt: string | null
+  } | null
+  /** AUD charged − AUD estimate the customer saw; 0 normally; null when unknown. */
+  chargeMinusEstimateCents: number | null
+}
+
 export interface FlightBookingRow {
   orderNo: string
   status: FlightBookingStatus
@@ -2261,7 +2312,10 @@ export interface FlightBookingRow {
   supplier: string | null
   cabinClass: string
   travellers: { adults: number; children: number; infants: number }
+  /** The AIRLINE's fare, in the airline's currency. */
   fare: { amountCents: number; currency: string }
+  /** The amounts kept apart (§2.4). Additive — absent on an older VeloxVerse. */
+  pricing?: FlightPricing
   pnr: string | null
   supplierBookingRef: string | null
   tfBookingId: string | null
@@ -2311,6 +2365,7 @@ export interface FlightResolution {
 export interface FlightBookingDetail extends FlightBookingRow {
   passengers: FlightPassenger[]
   payment: FlightPayment | null
+  charge: FlightChargeDetails | null
   startBookingError: string | null
   resolution: FlightResolution | null
 }
@@ -2338,3 +2393,111 @@ export interface FlightBookingListParams {
 export type ResolveFlightBookingInput =
   | { outcome: 'SUCCEEDED'; pnr: string; supplierBookingRef?: string; note: string; confirmedWithSupplier: true }
   | { outcome: 'FAILED'; note: string; confirmedWithSupplier: true }
+
+// ── Flight cancellations (/admin/travel/flight-cancellations) ───────
+export type FlightCancellationStatus =
+  | 'REQUESTED'
+  | 'STARTING'
+  | 'IN_PROGRESS'
+  | 'UNCONFIRMED'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+
+export type FlightCancellationRefundStatus = 'NONE' | 'PENDING_DECISION' | 'PENDING' | 'ISSUED' | 'NOT_DUE' | 'REVIEW'
+
+/** API = cancelled through TravelFusion; STAFF_REQUEST = staff cancel with the airline and record the outcome. */
+export type FlightCancellationMode = 'API' | 'STAFF_REQUEST'
+
+/** Amounts exactly as VeloxVerse sends them — cents, in `currency`. Never added up in the CRM. */
+export interface CancellationAmounts {
+  currency: string
+  paidCents: number
+  refundCents: number
+  feeCents: number
+}
+
+export interface CancellationHistoryEntry {
+  at: string
+  event: string
+  /** `customer`, `system` or `staff:<email>`. */
+  by: string
+  note?: string | null
+  data?: unknown
+}
+
+export interface FlightCancellation {
+  id: string
+  reference: string
+  orderNo: string
+  route: string
+  departureDate: string
+  supplier: string | null
+  mode: FlightCancellationMode
+  status: FlightCancellationStatus
+  refundStatus: FlightCancellationRefundStatus
+  message: string | null
+  bookingStatus: string | null
+  tfBookingReference: string | null
+  supplierCancelRef: string | null
+  customerNote: string | null
+  staffNote: string | null
+  resolvedBy: string | null
+  needsReview: boolean
+  reviewReason: string | null
+  pollCount: number | null
+  lastPolledAt: string | null
+  requestedAt: string
+  /** The airline's amounts, in the airline's currency. */
+  airline: CancellationAmounts | null
+  /** What it means for the customer's payment. */
+  customer: CancellationAmounts | null
+  preview: unknown
+  outcome: unknown
+  refund: unknown
+  history: CancellationHistoryEntry[]
+}
+
+export interface FlightCancellationListData {
+  rows: FlightCancellation[]
+  total: number
+  page: number
+  limit: number
+}
+
+export interface FlightCancellationListParams {
+  status?: FlightCancellationStatus
+  refundStatus?: FlightCancellationRefundStatus
+  /** Only `true` is accepted. */
+  needsReview?: true
+  page?: number
+  limit?: number
+}
+
+export type RecordCancellationOutcomeInput =
+  | {
+      outcome: 'CANCELLED'
+      refundCents: number
+      feeCents: number
+      currency?: string
+      supplierCancelRef?: string
+      note: string
+      confirmedWithSupplier: true
+    }
+  | { outcome: 'REJECTED'; note: string; confirmedWithSupplier: true }
+
+/** `GET /flight-bookings/:orderNo/cancellation-preview` — read only. */
+export interface CancellationPreviewData {
+  mode: FlightCancellationMode
+  preview: { airline: CancellationAmounts; customer: CancellationAmounts | null } | null
+  problem: string | null
+}
+
+/** The amounts staff just saw in the preview, sent back so the server can detect a moved quote. */
+export interface CancelThroughApiInput {
+  refundCents: number
+  feeCents: number
+  currency: string
+}
+

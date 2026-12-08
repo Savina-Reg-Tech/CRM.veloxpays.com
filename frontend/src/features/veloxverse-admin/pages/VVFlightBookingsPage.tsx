@@ -16,9 +16,10 @@ import DateRangeFilter from '../components/reports/DateRangeFilter'
 import { useMediaQuery } from '../components/vv-audit/useMediaQuery'
 import {
   FLIGHT_STATUSES,
-  centsIn,
   flightBookingPath,
   flightStatusMeta,
+  listPrice,
+  paymentStateChip,
   relativeTime,
   reviewReasonInfo,
 } from '../flightBookings'
@@ -33,12 +34,20 @@ const LIMIT = 20
 const selectClass =
   'h-9 rounded-lg border border-gray-200 bg-white px-3 text-base text-gray-700 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-colors sm:text-sm'
 
-function StatusChip({ status }: { status: string }) {
+function StatusChip({ status, row }: { status: string; row?: FlightBookingRow }) {
   const m = flightStatusMeta(status)
+  const pay = row ? paymentStateChip(row) : null
   return (
-    <Badge variant={m.variant} className="whitespace-nowrap">
-      {m.label}
-    </Badge>
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <Badge variant={m.variant} className="whitespace-nowrap">
+        {m.label}
+      </Badge>
+      {pay && (
+        <Badge variant={pay.variant} className="whitespace-nowrap">
+          {pay.label}
+        </Badge>
+      )}
+    </span>
   )
 }
 
@@ -92,7 +101,7 @@ function BookingCard({ row, from }: { row: FlightBookingRow; from: string }) {
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <span className="min-w-0 break-all font-mono text-xs font-semibold text-indigo-600">{row.orderNo}</span>
-          <StatusChip status={row.status} />
+          <StatusChip status={row.status} row={row} />
         </div>
         <div className="min-w-0">
           <p className="break-words text-sm font-semibold text-gray-900">{row.customer.name || row.customer.email || 'Unknown customer'}</p>
@@ -102,7 +111,10 @@ function BookingCard({ row, from }: { row: FlightBookingRow; from: string }) {
           <span className="min-w-0">
             <RouteAndDates row={row} />
           </span>
-          <span className="font-semibold text-gray-900">{centsIn(row.fare.amountCents, row.fare.currency)}</span>
+          <span className="text-right">
+            <span className="block font-semibold text-gray-900">{listPrice(row).main}</span>
+            {listPrice(row).sub && <span className="block text-xs text-gray-500">{listPrice(row).sub}</span>}
+          </span>
         </div>
         {reason && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs">
@@ -204,10 +216,15 @@ export default function VVFlightBookingsPage() {
     { key: 'route', header: 'Route and dates', render: (r: FlightBookingRow) => <RouteAndDates row={r} /> },
     {
       key: 'fare',
-      header: 'Fare',
-      render: (r: FlightBookingRow) => <span className="whitespace-nowrap text-gray-900">{centsIn(r.fare.amountCents, r.fare.currency)}</span>,
+      header: 'Price',
+      render: (r: FlightBookingRow) => (
+        <span className="block whitespace-nowrap">
+          <span className="block text-gray-900">{listPrice(r).main}</span>
+          {listPrice(r).sub && <span className="block text-xs text-gray-500">{listPrice(r).sub}</span>}
+        </span>
+      ),
     },
-    { key: 'status', header: 'Status', render: (r: FlightBookingRow) => <StatusChip status={r.status} /> },
+    { key: 'status', header: 'Status', render: (r: FlightBookingRow) => <StatusChip status={r.status} row={r} /> },
     {
       key: 'reason',
       header: 'Review reason',

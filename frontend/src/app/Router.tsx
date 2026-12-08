@@ -34,6 +34,8 @@ import VVLoungeBookingDetailPage from '@/features/veloxverse-admin/pages/VVLoung
 import VVTransfersPage from '@/features/veloxverse-admin/pages/VVTransfersPage'
 import VVFlightBookingsPage from '@/features/veloxverse-admin/pages/VVFlightBookingsPage'
 import VVFlightBookingDetailPage from '@/features/veloxverse-admin/pages/VVFlightBookingDetailPage'
+import VVFlightCancellationsPage from '@/features/veloxverse-admin/pages/VVFlightCancellationsPage'
+import VVFlightCancellationDetailPage from '@/features/veloxverse-admin/pages/VVFlightCancellationDetailPage'
 import VVPromoCodesPage from '@/features/veloxverse-admin/pages/VVPromoCodesPage'
 import VVPromoCodeDetailPage from '@/features/veloxverse-admin/pages/VVPromoCodeDetailPage'
 import VVReferEarnPage from '@/features/veloxverse-admin/pages/VVReferEarnPage'
@@ -130,6 +132,8 @@ export const appRoutes: RouteObject[] = [
               { path: '/dashboard/veloxverse/transfers',              element: <VVTransfersPage /> },
               { path: '/dashboard/veloxverse/flight-bookings',          element: <VVFlightBookingsPage /> },
               { path: '/dashboard/veloxverse/flight-bookings/:orderNo', element: <VVFlightBookingDetailPage /> },
+              { path: '/dashboard/veloxverse/flight-cancellations',          element: <VVFlightCancellationsPage /> },
+              { path: '/dashboard/veloxverse/flight-cancellations/:reference', element: <VVFlightCancellationDetailPage /> },
               // ── Pick & Drop customer emails (ViaTovia inbox → VeloxVerse emails) ──
               { path: '/dashboard/veloxverse/pickdrop/emails',            element: <VVPickdropEmailsPage tab="review" /> },
               { path: '/dashboard/veloxverse/pickdrop/emails/unmatched',  element: <VVPickdropEmailsPage tab="unmatched" /> },

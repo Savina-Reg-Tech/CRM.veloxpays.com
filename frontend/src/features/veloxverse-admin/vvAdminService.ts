@@ -32,6 +32,8 @@ import type {
   AvailabilityOverview, AvailabilityRule, AvailabilityRuleInput, AvailabilityPreview, AvailabilityChange,
   AvailabilityChangeParams, CustomerCountry,
   FlightBookingDetail, FlightBookingListData, FlightBookingListParams, ResolveFlightBookingInput,
+  CancelThroughApiInput, CancellationPreviewData, FlightCancellation, FlightCancellationListData, FlightCancellationListParams,
+  RecordCancellationOutcomeInput,
 } from './types'
 import { limitOrZero } from './pointsLimits'
 import { billingParams } from './billingReports'
@@ -380,6 +382,51 @@ export const vvPromoService = {
     const { data } = await api.get<VVResponse<PromoUsagesPage>>(`${VV}/admin/promo-codes/${id}/usages`, {
       params: cleanParams(params),
     })
+    return data.data
+  },
+}
+
+// ── Flight cancellations ────────────────────────────────────────────
+const TRAVEL = `${VV}/admin/travel`
+
+export const vvFlightCancellationService = {
+  async list(params: FlightCancellationListParams = {}) {
+    const { data } = await api.get<VVResponse<FlightCancellationListData>>(`${TRAVEL}/flight-cancellations`, { params: cleanParams(params) })
+    return data.data
+  },
+  async get(reference: string) {
+    const { data } = await api.get<VVResponse<FlightCancellation>>(`${TRAVEL}/flight-cancellations/${encodeURIComponent(reference)}`)
+    return data.data
+  },
+  /** What the airline decided. Irreversible — never retried. */
+  async recordOutcome(reference: string, input: RecordCancellationOutcomeInput) {
+    const { data } = await api.post<VVResponse<FlightCancellation>>(
+      `${TRAVEL}/flight-cancellations/${encodeURIComponent(reference)}/outcome`,
+      input,
+    )
+    return data.data
+  },
+  /** Read-only quote for a booking on an airline that can be cancelled through TravelFusion. */
+  async preview(orderNo: string) {
+    const { data } = await api.get<VVResponse<CancellationPreviewData>>(
+      `${TRAVEL}/flight-bookings/${encodeURIComponent(orderNo)}/cancellation-preview`,
+    )
+    return data.data
+  },
+  /** Cancels through TravelFusion with the quote staff just saw. Irreversible — never retried. */
+  async cancelThroughApi(orderNo: string, input: CancelThroughApiInput) {
+    const { data } = await api.post<VVResponse<FlightCancellation | null>>(
+      `${TRAVEL}/flight-bookings/${encodeURIComponent(orderNo)}/cancel`,
+      input,
+    )
+    return data.data
+  },
+  /** Opens a tracked request for staff to cancel with the airline. The booking stays active. */
+  async openRequest(orderNo: string, note: string) {
+    const { data } = await api.post<VVResponse<FlightCancellation>>(
+      `${TRAVEL}/flight-bookings/${encodeURIComponent(orderNo)}/cancellation-request`,
+      { note },
+    )
     return data.data
   },
 }

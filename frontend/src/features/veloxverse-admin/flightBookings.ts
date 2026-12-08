@@ -1,7 +1,16 @@
 // Flight bookings (TravelFusion): labels, formatting and the rules for the "close booking" form.
 import type { BadgeVariant } from '@/components/ui/Badge'
 import { formatMoney } from '@/lib/utils'
-import type { FlightBookingDetail, FlightBookingStatus, FlightPassenger, FlightPayment, ResolveFlightBookingInput } from './types'
+import type {
+  FlightBookingDetail,
+  FlightBookingRow,
+  FlightBookingStatus,
+  FlightMoney,
+  FlightPassenger,
+  FlightPayment,
+  FlightPricing,
+  ResolveFlightBookingInput,
+} from './types'
 
 export const FLIGHT_BOOKINGS_PATH = '/dashboard/veloxverse/flight-bookings'
 export const flightBookingPath = (orderNo: string) => `${FLIGHT_BOOKINGS_PATH}/${encodeURIComponent(orderNo)}`
@@ -27,9 +36,11 @@ export function flightStatusMeta(status: string): { label: string; variant: Badg
 const REVIEW_REASONS: Record<string, { label: string; check: string }> = {
   start_booking_unanswered: { label: 'Booking request timed out', check: 'Did the airline create a booking?' },
   start_booking_interrupted: { label: 'Booking request interrupted', check: 'Did the airline create a booking?' },
+  booking_not_launched: { label: 'TravelFusion says not started', check: 'Confirm no booking exists before closing as failed.' },
   booking_id_not_saved: { label: 'Booking id not saved', check: 'Did the airline create a booking? The booking id is in the audit log.' },
   unconfirmed_too_long: { label: 'Unconfirmed for over 72 hours', check: 'Get the final status from TravelFusion.' },
   tf_duplicate: { label: 'Reported as a duplicate', check: 'Does the customer already hold this ticket?' },
+  cancelled_by_airline: { label: 'Cancelled by the airline', check: 'The airline cancelled this flight. Nothing is refunded automatically — decide the refund.' },
   refund_not_issued: { label: 'Refund still not issued', check: 'This booking is already Failed — handle the refund in Billing.' },
   refund_no_payment: { label: 'Failed with no payment found', check: 'This booking is already Failed — check Billing.' },
 }
@@ -54,6 +65,35 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
 
 export function centsIn(cents: number | null | undefined, currency: string | null | undefined): string {
   return typeof cents === 'number' && Number.isFinite(cents) ? formatMoney(cents / 100, currency) : '—'
+}
+
+export function moneyIn(m: FlightMoney | null | undefined): string {
+  return m ? centsIn(m.amountCents, m.currency) : '—'
+}
+
+/** List/card price: the customer's total with the airline fare under it; the airline fare alone for historical bookings. */
+export function listPrice(row: Pick<FlightBookingRow, 'fare' | 'pricing'>): { main: string; sub: string | null } {
+  const airline = moneyIn(row.pricing?.airline ?? row.fare)
+  const approved = row.pricing?.approved
+  return approved ? { main: moneyIn(approved), sub: `Airline fare ${airline}` } : { main: airline, sub: 'Airline fare' }
+}
+
+/** Small chip next to the status for payments that need a word; null when nothing special. */
+export function paymentStateChip(row: Pick<FlightBookingRow, 'pricing'>): { label: string; variant: BadgeVariant } | null {
+  switch (row.pricing?.paymentState) {
+    case 'not_charged':
+      return { label: 'Not charged', variant: 'neutral' }
+    case 'refunding':
+      return { label: 'Refund in progress', variant: 'warning' }
+    case 'refunded':
+      return { label: 'Refunded', variant: 'neutral' }
+    default:
+      return null
+  }
+}
+
+export function refundStatusLabel(status: string): string {
+  return status === 'PENDING' ? 'Processing' : status === 'SUCCEEDED' ? 'Refunded' : status === 'FAILED' ? 'Failed' : status
 }
 
 export function travellersLabel({ adults, children, infants }: { adults: number; children: number; infants: number }): string {
@@ -90,12 +130,14 @@ export type RefundPreview =
   /** No refund can be promised — staff must check Billing. */
   | { kind: 'check'; message: string }
 
-export function refundPreview(payment: FlightPayment | null): RefundPreview {
+export function refundPreview(payment: FlightPayment | null, pricing?: FlightPricing | null): RefundPreview {
   if (!payment) {
     return { kind: 'check', message: 'No payment was found for this booking, so no refund can be sent automatically. Check Billing.' }
   }
   const credit = payment.creditAppliedCents || 0
-  const total = centsIn(payment.amountCents + credit, payment.currency)
+  // The approved total is the whole booking price; `payment.amountCents` alone is only the part not paid by credit.
+  const approved = pricing && !pricing.historical ? pricing.approved : null
+  const total = approved ? moneyIn(approved) : centsIn(payment.amountCents + credit, payment.currency)
   if (!REFUNDABLE_PAYMENT_STATUSES.includes(payment.status)) {
     return {
       kind: 'check',
@@ -103,6 +145,11 @@ export function refundPreview(payment: FlightPayment | null): RefundPreview {
     }
   }
   const parts: string[] = []
+  if (approved) {
+    if (pricing?.card) parts.push(`${moneyIn(pricing.card)} to the card.`)
+    if (pricing?.credit) parts.push(`${moneyIn(pricing.credit)} as account credit.`)
+    return { kind: 'full', total, breakdown: parts.join(' ') || null }
+  }
   if (credit > 0) {
     parts.push(`${centsIn(payment.amountCents, payment.currency)} paid + ${centsIn(credit, payment.currency)} wallet credit.`)
   }

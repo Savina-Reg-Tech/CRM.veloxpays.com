@@ -55,6 +55,7 @@ function booking(over: Partial<FlightBookingDetail> = {}): FlightBookingDetail {
       { type: 'ADULT', title: 'Ms', firstName: 'Asha', middleName: 'K', lastName: 'Rao', dateOfBirth: '1990-01-01', nationality: 'IN', passportNumber: '•••••123', email: null, phone: null },
     ],
     payment: { id: 'pay-1', status: 'FULFILLED', amountCents: 45_000, currency: 'AUD', cardAmountCents: 45_000, cardCurrency: 'AUD', creditAppliedCents: 0 },
+    charge: null,
     startBookingError: null,
     resolution: null,
     ...over,
@@ -334,5 +335,72 @@ describe('closing a booking', () => {
       await waitFor(() => expect(dialog()).toHaveTextContent('This booking already has a final status.'))
       expect(within(dialog()).getByRole('button', { name: /Confirm failed/ })).toBeDisabled()
     })
+  })
+})
+
+describe('payment amounts', () => {
+  const pricing: NonNullable<FlightBookingDetail['pricing']> = {
+    airline: { amountCents: 3_000_000, currency: 'INR' },
+    approved: { amountCents: 50_000, currency: 'USD' },
+    credit: { amountCents: 10_000, currency: 'USD' },
+    payment: { amountCents: 40_000, currency: 'USD' },
+    card: { amountCents: 62_000, currency: 'AUD' },
+    paymentState: 'refunded',
+    refunds: [{ status: 'SUCCEEDED', total: { amountCents: 50_000, currency: 'USD' }, credit: { amountCents: 10_000, currency: 'USD' }, card: { amountCents: 62_000, currency: 'AUD' }, at: null }],
+    historical: false,
+  }
+
+  it('keeps the amounts apart and never calls the total "Paid" when credit was used', async () => {
+    svc.getDetail.mockResolvedValue(booking({ pricing }))
+    renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText('Booking total')).toBeInTheDocument()
+    expect(screen.getByText('Paid after credit')).toBeInTheDocument()
+    expect(screen.queryByText('Paid')).not.toBeInTheDocument()
+    expect(screen.getByText('Charged to card (AUD)')).toBeInTheDocument()
+    expect(screen.getByText('Refunds')).toBeInTheDocument()
+    expect(screen.getByText(/620\.00.*to card/)).toBeInTheDocument()
+  })
+
+  it('shows "—" for the booking total of a historical booking', async () => {
+    svc.getDetail.mockResolvedValue(booking({ pricing: { ...pricing, approved: null, credit: null, refunds: [], historical: true } }))
+    renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText(/booked before preferred-currency pricing/)).toBeInTheDocument()
+  })
+
+  it('shows staff charge details, amber when the charge differs from the estimate', async () => {
+    svc.getDetail.mockResolvedValue(
+      booking({
+        pricing,
+        charge: {
+          fxRate: 1.55, fxRateAt: '2026-12-01T00:00:00.000Z', fxProvider: 'ecb', approvedAt: '2026-12-01T00:01:00.000Z', approvedAuto: true,
+          ratePinnedAt: null, estimateShown: { amountCents: 61_000, currency: 'AUD', fxRate: 1.52, fxRateAt: null, shownAt: null }, chargeMinusEstimateCents: 1_000,
+        },
+      }),
+    )
+    renderAt(`${LIST}/FLT-1001`)
+    const line = await screen.findByText(/Estimate shown to the customer/)
+    expect(line).toHaveTextContent('difference')
+    expect(line.className).toContain('amber')
+    expect(screen.getByText(/approved automatically/)).toBeInTheDocument()
+  })
+
+  it('says "Not recorded" when no estimate was stored, and flags a failed refund attempt', async () => {
+    svc.getDetail.mockResolvedValue(
+      booking({
+        pricing: { ...pricing, refunds: [{ ...pricing.refunds[0], status: 'FAILED' }] },
+        charge: { fxRate: null, fxRateAt: null, fxProvider: null, approvedAt: null, approvedAuto: null, ratePinnedAt: null, estimateShown: null, chargeMinusEstimateCents: null },
+      }),
+    )
+    renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText(/Not recorded \(booked before this was stored\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Failed attempt/)).toBeInTheDocument()
+  })
+
+  it('shows "Not charged" and a list chip for an uncharged booking', async () => {
+    const row = booking({ pricing: { ...pricing, paymentState: 'not_charged', payment: null, card: null, credit: null, refunds: [] } })
+    svc.list.mockResolvedValue(listData([row]))
+    svc.getDetail.mockResolvedValue(row)
+    renderAt(LIST)
+    expect(await screen.findByText('Not charged')).toBeInTheDocument()
   })
 })

@@ -10,14 +10,17 @@ import Skeleton from '@/components/ui/Skeleton'
 import { useToast } from '@/app/providers/ToastProvider'
 import { auditError } from '../audit'
 import { Banner } from '../components/pickdrop-emails/PdUI'
+import CancellationPanel from '../components/flights/CancellationPanel'
 import ResolveFlightDialog from '../components/flights/ResolveFlightDialog'
 import {
   FLIGHT_BOOKINGS_PATH,
   cabinLabel,
   centsIn,
   flightStatusMeta,
+  moneyIn,
   passengerName,
   relativeTime,
+  refundStatusLabel,
   reviewReasonInfo,
   travellersLabel,
   type ResolveOutcome,
@@ -105,9 +108,111 @@ function Resolution({ resolution }: { resolution: NonNullable<FlightBookingDetai
   )
 }
 
+/** The amounts, kept apart and in order (airline → booking total → credit → paid → card), refunds separately. */
+function PaymentCard({ booking }: { booking: FlightBookingDetail }) {
+  const { payment, pricing, charge } = booking
+  if (!pricing) {
+    // Older VeloxVerse without `pricing`: the single-amount view.
+    const credit = payment?.creditAppliedCents ?? 0
+    return payment ? (
+      <dl>
+        <Row label="Status">{payment.status}</Row>
+        <Row label="Amount">{centsIn(payment.amountCents, payment.currency)}</Row>
+        <Row label="Wallet credit used">{credit > 0 ? centsIn(credit, payment.currency) : null}</Row>
+        <Row label="Charged to card">{payment.cardAmountCents != null ? centsIn(payment.cardAmountCents, payment.cardCurrency) : null}</Row>
+        <Row label="Refund">{booking.refundState === 'issued' ? 'Issued' : booking.refundState === 'pending' ? 'Pending' : null}</Row>
+        <Row label="Payment ID">
+          <span className="break-all font-mono text-xs">{payment.id}</span>
+        </Row>
+      </dl>
+    ) : (
+      <p className="text-sm text-gray-500">No payment found for this booking.</p>
+    )
+  }
+  const { paymentState } = pricing
+  const estimate = charge?.estimateShown
+  const diff = charge?.chargeMinusEstimateCents ?? null
+  return (
+    <div className="space-y-2">
+      <dl>
+        <Row label="Airline fare">{moneyIn(pricing.airline)}</Row>
+        <Row label="Booking total">
+          {pricing.approved ? moneyIn(pricing.approved) : <span className="font-normal text-gray-500">— booked before preferred-currency pricing</span>}
+        </Row>
+        <Row label="Account credit applied">{pricing.credit ? moneyIn(pricing.credit) : null}</Row>
+        {paymentState !== 'none' && paymentState !== 'not_charged' && (
+          <Row label={pricing.credit ? 'Paid after credit' : 'Paid'}>{pricing.payment ? moneyIn(pricing.payment) : null}</Row>
+        )}
+        <Row label="Charged to card (AUD)">
+          {pricing.card && (
+            <>
+              {moneyIn(pricing.card)}
+            </>
+          )}
+        </Row>
+        {paymentState === 'not_charged' && <Row label="Payment">Not charged</Row>}
+        <Row label="Payment status">{payment?.status}</Row>
+      </dl>
+      {charge && paymentState !== 'none' && (
+        <div className="space-y-0.5 border-t border-gray-100 pt-2 text-xs text-gray-500">
+          <p className="font-semibold uppercase tracking-wide">Charge details (staff only)</p>
+          {charge.fxRate != null && (
+            <p>
+              Rate used: 1 {pricing.approved?.currency ?? 'customer currency'} = AUD {charge.fxRate}
+              {charge.fxRateAt ? ` · fixed ${formatDateTime(charge.fxRateAt)}` : ''}
+              {charge.fxProvider ? ` · ${charge.fxProvider}` : ''}
+            </p>
+          )}
+          {charge.approvedAt && (
+            <p>
+              Approved by customer {formatDateTime(charge.approvedAt)}
+              {charge.approvedAuto ? ' — no change, approved automatically' : ''}
+            </p>
+          )}
+          {estimate ? (
+            <p className={diff ? 'rounded bg-amber-50 px-2 py-1 font-medium text-amber-900' : undefined}>
+              Estimate shown to the customer: {centsIn(estimate.amountCents, estimate.currency ?? 'AUD')} — charged {moneyIn(pricing.card)}
+              {diff != null ? ` (difference ${centsIn(diff, 'AUD')})` : ''}
+            </p>
+          ) : (
+            <p>Estimate shown to the customer: Not recorded (booked before this was stored).</p>
+          )}
+        </div>
+      )}
+      {pricing.refunds.length > 0 && (
+        <div className="border-t border-gray-100 pt-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Refunds</p>
+          <ul className="divide-y divide-gray-100">
+            {pricing.refunds.map((r, i) => (
+              <li key={i} className="py-1.5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-gray-900">{moneyIn(r.total)}</span>
+                  <Badge variant={r.status === 'SUCCEEDED' ? 'success' : r.status === 'FAILED' ? 'danger' : 'warning'}>
+                    {refundStatusLabel(r.status)}
+                  </Badge>
+                </div>
+                <p className="text-xs text-gray-500">
+                  {[r.card && `${moneyIn(r.card)} to card`, r.credit && `${moneyIn(r.credit)} as credit`, r.at && formatDateTime(r.at)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {r.status === 'FAILED' && <p className="text-xs font-medium text-red-700">Failed attempt — check Billing.</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {payment && (
+        <p className="break-all text-xs text-gray-400">
+          Payment ID <span className="font-mono">{payment.id}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Booking({ booking }: { booking: FlightBookingDetail }) {
-  const { customer, payment, travellers } = booking
-  const credit = payment?.creditAppliedCents ?? 0
+  const { customer, travellers } = booking
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Section icon={<User className="h-4 w-4" />} title="Customer">
@@ -143,7 +248,7 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
           <Row label="Supplier">{booking.supplier}</Row>
           <Row label="Cabin">{cabinLabel(booking.cabinClass)}</Row>
           <Row label="Travellers">{travellersLabel(travellers)}</Row>
-          <Row label="Fare">{centsIn(booking.fare.amountCents, booking.fare.currency)}</Row>
+          <Row label="Airline fare">{moneyIn(booking.pricing?.airline ?? booking.fare)}</Row>
           <Row label="Booked on">{formatDateTime(booking.createdAt)}</Row>
           <Row label="Sent to airline">{booking.sentToAirlineAt ? formatDateTime(booking.sentToAirlineAt) : 'Not recorded'}</Row>
         </dl>
@@ -193,24 +298,7 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
         </Section>
 
         <Section icon={<CreditCard className="h-4 w-4" />} title="Payment">
-          {payment ? (
-            <dl>
-              <Row label="Status">{payment.status}</Row>
-              <Row label="Amount">{centsIn(payment.amountCents, payment.currency)}</Row>
-              <Row label="Wallet credit used">{credit > 0 ? centsIn(credit, payment.currency) : null}</Row>
-              <Row label="Charged to card">
-                {payment.cardAmountCents != null ? centsIn(payment.cardAmountCents, payment.cardCurrency) : null}
-              </Row>
-              <Row label="Refund">
-                {booking.refundState === 'issued' ? 'Issued' : booking.refundState === 'pending' ? 'Pending' : null}
-              </Row>
-              <Row label="Payment ID">
-                <span className="break-all font-mono text-xs">{payment.id}</span>
-              </Row>
-            </dl>
-          ) : (
-            <p className="text-sm text-gray-500">No payment found for this booking.</p>
-          )}
+          <PaymentCard booking={booking} />
         </Section>
       </div>
     </div>
@@ -324,6 +412,8 @@ function Detail({ orderNo }: { orderNo: string }) {
           )}
 
           {booking.resolution && <Resolution resolution={booking.resolution} />}
+
+          <CancellationPanel booking={booking} />
 
           <Booking booking={booking} />
 

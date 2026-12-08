@@ -294,6 +294,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     links: [{ label: 'Flight bookings', to: '/dashboard/veloxverse/flight-bookings' }],
   },
 
+  {
+    id: 'flight-cancellations',
+    section: 'VeloxVerse services',
+    title: 'Flight cancellations',
+    summary: 'Cancel flights with the airline and record what they decided.',
+    page: '/dashboard/veloxverse/flight-cancellations',
+    keywords: ['flight', 'cancel', 'cancellation', 'refund', 'airline', 'travelfusion', 'airasia', 'request'],
+    steps: [
+      'Open Flight cancellations. "Needs action" lists open requests and anything flagged, oldest first. Flights leaving within 48 hours are in red. The three numbers on top are open requests, unconfirmed cancellations and refunds needing review.',
+      'A request is not a cancellation. Cancel it with the airline first, then open the request and use "Record outcome": Cancelled (enter the airline\'s refund and fee, in the airline\'s currency) or Airline declined. Both need a note and the "I have checked" box, and can\'t be undone.',
+      'VeloxVerse works out and starts the customer\'s refund. Never calculate it. The cancellation status and the refund status are separate — read both.',
+      'To cancel a booking yourself, open it in Flight bookings. Airlines that support it show "Cancel through TravelFusion" (check the quote, then confirm). Any other airline shows "Cancel this booking", which opens a request for you to cancel with the airline.',
+    ],
+    links: [{ label: 'Flight cancellations', to: '/dashboard/veloxverse/flight-cancellations' }],
+  },
+
   // ── VeloxVerse customers ─────────────────────────────────────────
   {
     id: 'app-users',

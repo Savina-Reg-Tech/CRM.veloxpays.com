@@ -26,6 +26,7 @@ import {
   Activity,
   Globe2,
   Plane,
+  PlaneTakeoff,
 } from 'lucide-react'
 import type { NavItem, UserRole } from '@/types'
 
@@ -47,6 +48,7 @@ const VV_ITEMS: NavItem[] = [
   { label: 'Assist',          path: '/dashboard/veloxverse/transfers',       icon: Car,         section: 'VeloxVerse services' },
   { label: 'Pick & Drop Emails', path: '/dashboard/veloxverse/pickdrop/emails', icon: MailCheck,   section: 'VeloxVerse services', badge: 'pickdropEmails' },
   { label: 'Flight bookings', path: '/dashboard/veloxverse/flight-bookings', icon: Plane,       section: 'VeloxVerse services', badge: 'flightReview' },
+  { label: 'Flight cancellations', path: '/dashboard/veloxverse/flight-cancellations', icon: PlaneTakeoff, section: 'VeloxVerse services', badge: 'flightCancellations' },
   // Customers
   { label: 'App Users',       path: '/dashboard/veloxverse/users',           icon: UserRound,   section: 'Customers' },
   { label: 'Support',         path: '/dashboard/veloxverse/support',         icon: Headphones,  section: 'Customers' },

@@ -23,13 +23,13 @@ import {
 } from '../../flightBookings'
 import type { FlightBookingDetail } from '../../types'
 
-const inputClass =
+export const inputClass =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-gray-50 disabled:text-gray-500 aria-[invalid=true]:border-red-400 sm:text-sm'
 
 const FIELDS: ResolveField[] = ['pnr', 'supplierBookingRef', 'note', 'confirmedWithSupplier']
 const isField = (f: string): f is ResolveField => (FIELDS as string[]).includes(f)
 
-function Field({
+export function Field({
   id,
   label,
   hint,
@@ -94,7 +94,7 @@ export default function ResolveFlightDialog({
   }, [])
 
   const succeeded = outcome === 'SUCCEEDED'
-  const refund = refundPreview(booking.payment)
+  const refund = refundPreview(booking.payment, booking.pricing)
   const errors = resolveFormErrors(outcome, form)
   const busy = mutation.isPending
   // The booking was reloaded while this was open and can no longer be closed.

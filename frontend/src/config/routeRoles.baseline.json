@@ -75,6 +75,14 @@
     "super_admin",
     "admin"
   ],
+  "/dashboard/veloxverse/flight-cancellations": [
+    "super_admin",
+    "admin"
+  ],
+  "/dashboard/veloxverse/flight-cancellations/:reference": [
+    "super_admin",
+    "admin"
+  ],
   "/dashboard/veloxverse/pickdrop/emails": [
     "super_admin",
     "admin"
