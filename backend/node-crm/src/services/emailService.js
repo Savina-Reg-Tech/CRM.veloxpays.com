@@ -37,6 +37,36 @@ async function sendMail({ to, subject, text, html }) {
 }
 
 /**
+ * Turn raw submission data ({ field_6iPw5SfS: "Bangladesh", … }) into rows staff can read:
+ * [["Country", "Bangladesh"], …]. Keys are matched to the form's fields by id (or by the
+ * snake_case label key, the other key a submission may use), listed in the form's field
+ * order, and shown with the field's label. Blank answers (unanswered or hidden fields) are
+ * left out. Keys that match no field are kept at the end under their raw key.
+ */
+function labelledSubmissionRows(form, submissionData, displayValue) {
+  const data = submissionData ?? {};
+  const fields = form?.form_json?.fields ?? [];
+  const used = new Set();
+  const rows = [];
+  const isBlank = (v) => v === undefined || v === null || (Array.isArray(v) ? v.length === 0 : String(v).trim() === "");
+
+  for (const field of fields) {
+    if (field.type === "section") continue;
+    const labelKey = field.label?.toLowerCase().replace(/\s+/g, "_");
+    const key = field.id in data ? field.id : labelKey && labelKey in data ? labelKey : null;
+    if (key === null || used.has(key)) continue;
+    used.add(key);
+    if (isBlank(data[key])) continue;
+    rows.push([String(field.label || "").trim() || key, displayValue(data[key])]);
+  }
+  for (const [key, value] of Object.entries(data)) {
+    if (used.has(key) || isBlank(value)) continue;
+    rows.push([key, displayValue(value)]);
+  }
+  return rows;
+}
+
+/**
  * Send admin notification when a new form submission arrives.
  *
  * @param {object} opts
@@ -61,7 +91,7 @@ async function sendSubmissionNotification({ form, submission, lead, notifyEmails
     if (v && typeof v === "object") return v.__type === "file" ? `[file] ${v.originalName ?? "upload"}` : JSON.stringify(v);
     return String(v ?? "");
   };
-  const entries = Object.entries(submission.submission_data ?? {}).map(([k, v]) => [k, displayValue(v)]);
+  const entries = labelledSubmissionRows(form, submission.submission_data, displayValue);
   const e = escapeHtml;
 
   const dataRows = entries.map(([k, v]) => `  ${k}: ${v}`).join("\n");
@@ -147,4 +177,4 @@ async function sendAutoResponder({ form, lead, data }) {
   await sendMail({ to: lead.email, subject, text: body });
 }
 
-export { sendMail, sendSubmissionNotification, sendAutoResponder };
+export { sendMail, sendSubmissionNotification, sendAutoResponder, labelledSubmissionRows };
