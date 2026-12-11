@@ -7,6 +7,34 @@ import { sendSubmissionNotification, sendAutoResponder } from "./emailService.js
 import { evaluateRules, getVisitedStepIds, resolveNotificationRecipients, resolveMatchingWebhooks } from "./ruleEngine.js";
 import { sendWebhook } from "./webhookService.js";
 
+// ── Contact-name detection (see extractContactFields) ────────────
+// Labels are compared after normaliseLabel(): lowercase, punctuation removed,
+// whitespace collapsed. Extend these lists when a new form uses another label.
+
+/** Labels that are certainly the person's full name. */
+const EXACT_NAME_LABELS = new Set([
+  "name", "full name", "your name", "customer name", "passenger name",
+  "guest name", "applicant name", "contact name", "traveller name", "traveler name",
+]);
+/** Separate first-name / last-name fields, joined as "First Last". */
+const FIRST_NAME_LABELS = new Set(["first name", "given name"]);
+const LAST_NAME_LABELS = new Set(["last name", "surname", "family name"]);
+/** A "... name" label with one of these words names a thing, not the person. */
+const NAME_LABEL_SKIP_WORDS = new Set([
+  "airport", "company", "business", "organisation", "organization", "hotel",
+  "lounge", "airline", "flight", "terminal", "bank", "employer", "trading",
+  "venue", "destination", "city", "country", "product", "service", "vehicle",
+  "car", "card",
+]);
+
+function normaliseLabel(label) {
+  return String(label ?? "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Fields actually reachable by a visitor filling out the form — i.e.
  * rendered somewhere in its step flow.
@@ -115,12 +143,25 @@ function validateSubmission(fields, rawData, ruleResult) {
 
 /**
  * Find email + name + phone from the submitted data based on field types.
+ *
+ * The person's name is ranked, not "first text field whose label contains
+ * name": a Meet & Greet form asks for the "Airport Name" before the
+ * customer's own name, and that airport ended up as lead.name and in the
+ * auto-reply greeting. Order of preference:
+ *   1. a text field labelled exactly like a person's name (EXACT_NAME_LABELS)
+ *   2. separate first / last name fields, joined as "First Last"
+ *   3. any other label containing "name", unless it names a thing rather than
+ *      a person (NAME_LABEL_SKIP_WORDS: "Company name", "Hotel name", …)
+ * Nothing matched → name stays null (the auto-reply then says "Hi there").
  */
 function extractContactFields(form, rawData) {
   const fields = getReachableFields(form);
   let email = null;
-  let name = null;
   let phone = null;
+  let exactName = null;
+  let firstName = null;
+  let lastName = null;
+  let fallbackName = null;
 
   for (const field of fields) {
     const value = rawData[field.id] || rawData[field.label?.toLowerCase().replace(/\s+/g, "_")] || null;
@@ -128,11 +169,26 @@ function extractContactFields(form, rawData) {
 
     if (field.type === "email" && !email) email = String(value).trim().toLowerCase();
     if (field.type === "phone" && !phone) phone = String(value).trim();
-    if (field.type === "text" && !name) {
-      const lbl = field.label?.toLowerCase() ?? "";
-      if (lbl.includes("name")) name = String(value).trim();
+    if (field.type !== "text") continue;
+
+    const text = String(value).trim();
+    if (!text) continue;
+    const lbl = normaliseLabel(field.label);
+    if (EXACT_NAME_LABELS.has(lbl)) {
+      if (!exactName) exactName = text;
+    } else if (FIRST_NAME_LABELS.has(lbl)) {
+      if (!firstName) firstName = text;
+    } else if (LAST_NAME_LABELS.has(lbl)) {
+      if (!lastName) lastName = text;
+    } else if (!fallbackName && lbl.includes("name")) {
+      const words = lbl.split(" ");
+      if (!words.some((w) => NAME_LABEL_SKIP_WORDS.has(w))) fallbackName = text;
     }
   }
+
+  // A last name on its own isn't used: "Hi Smith," reads worse than "Hi there,".
+  const splitName = firstName ? [firstName, lastName].filter(Boolean).join(" ") : null;
+  const name = exactName || splitName || fallbackName || null;
   return { email, name, phone };
 }
 
@@ -338,4 +394,4 @@ async function processFormSubmission({ formId, data: rawSubmittedData, formLoade
   return { submission, lead, status, spamScore };
 }
 
-export { processFormSubmission };
+export { processFormSubmission, extractContactFields };

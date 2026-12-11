@@ -17,7 +17,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 export const MAIL_FROM =
   process.env.MAIL_FROM ||
-  (hasGmail && !hasSmtp ? `Velox CRM <${process.env.MAIL_USER}>` : "Velox CRM <no-reply@velox-crm.local>");
+  (hasGmail && !hasSmtp ? `VeloxVerse <${process.env.MAIL_USER}>` : "VeloxVerse <no-reply@veloxverse.com>");
 
 /** Whether mail actually leaves the server. */
 export const isMailConfigured = () => hasSmtp || hasGmail;
