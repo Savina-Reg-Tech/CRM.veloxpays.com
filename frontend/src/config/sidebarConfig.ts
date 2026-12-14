@@ -6,6 +6,7 @@ import {
   UserCircle,
   ContactRound,
   ShieldCheck,
+  Layers,
   FormInput,
   // VeloxVerse section
   BarChart3,
@@ -35,6 +36,7 @@ const CRM_ITEMS: NavItem[] = [
   { label: 'Dashboard',    path: '/dashboard/admin',               icon: LayoutDashboard },
   { label: 'Users',        path: '/dashboard/employees',           icon: Users },
   { label: 'Customers',    path: '/dashboard/customers',           icon: ContactRound },
+  { label: 'Services',     path: '/dashboard/services',            icon: Layers },
   { label: 'Verification', path: '/dashboard/verification-review', icon: ShieldCheck },
   { label: 'Form Builder', path: '/dashboard/forms',               icon: FormInput },
   { label: 'Settings',     path: '/dashboard/settings',            icon: Settings },

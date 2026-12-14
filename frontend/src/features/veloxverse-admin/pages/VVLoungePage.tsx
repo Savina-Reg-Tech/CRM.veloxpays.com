@@ -16,6 +16,7 @@ import {
   Hash,
   QrCode,
   ChevronRight,
+  BookOpen,
 } from 'lucide-react'
 import Input from '@/components/ui/Input'
 import Badge from '@/components/ui/Badge'
@@ -35,6 +36,7 @@ import { useCardChargeByOrderNo } from '../hooks/useVVAnalytics'
 import { vvLoungeService, type LoungeVisitsParams } from '../vvAdminService'
 import DateRangeFilter from '../components/reports/DateRangeFilter'
 import ExportCsvButton from '../components/reports/ExportCsvButton'
+import LoungeCatalogueTab from '../components/LoungeCatalogueTab'
 import { isReversedRange, rangeFromSearch, rangeParams, writeRangeToSearch, type ReportRange } from '../reportRange'
 import { CARD_CHARGE_TOOLTIP, cardChargeLabel, centsToMajorOrNull } from '@/lib/utils'
 import {
@@ -467,7 +469,7 @@ function MembershipsTab() {
   )
 }
 
-const TABS = ['lounge', 'dining', 'fasttrack', 'fitness', 'all', 'memberships'] as const
+const TABS = ['lounge', 'dining', 'fasttrack', 'fitness', 'all', 'memberships', 'catalogue'] as const
 type PageTab = (typeof TABS)[number]
 
 export default function VVLoungePage() {
@@ -548,11 +550,18 @@ export default function VVLoungePage() {
           </TabsTrigger>
           <TabsTrigger value="all" className="shrink-0 whitespace-nowrap">All</TabsTrigger>
           <TabsTrigger value="memberships" className="shrink-0 whitespace-nowrap">Memberships</TabsTrigger>
+          <TabsTrigger value="catalogue" className="shrink-0 gap-1.5 whitespace-nowrap">
+            <BookOpen className="h-3.5 w-3.5" />
+            Catalogue
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="memberships">
           <MembershipsTab />
         </TabsContent>
-        {activeTab !== 'memberships' && (
+        <TabsContent value="catalogue">
+          <LoungeCatalogueTab />
+        </TabsContent>
+        {activeTab !== 'memberships' && activeTab !== 'catalogue' && (
           <div className="pt-4">
             {/* Keyed so switching tabs resets the local search input along with the URL filters. */}
             <VisitsList key={activeTab} tab={activeTab} />

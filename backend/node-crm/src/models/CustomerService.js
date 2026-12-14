@@ -21,7 +21,7 @@ const CustomerService = {
   },
 
   /**
-   * Replace the full set of services for a customer atomically.
+   * Replace a customer's services atomically (those still switched on in the catalog).
    * `items`: [{ service_id, status, source, notes }]
    */
   syncForCustomer: async (customerId, items) => {
@@ -30,19 +30,17 @@ const CustomerService = {
       await client.query("BEGIN");
 
       const wantedIds = items.map((i) => i.service_id);
-      if (wantedIds.length === 0) {
-        await client.query(
-          `DELETE FROM customer_services WHERE customer_id = $1`,
-          [customerId]
-        );
-      } else {
-        await client.query(
-          `DELETE FROM customer_services
-             WHERE customer_id = $1
-               AND service_id <> ALL($2::int[])`,
-          [customerId, wantedIds]
-        );
-      }
+      // Services switched off in the catalog aren't offered in the customer form, so they can't
+      // be in `items` — leave a customer's existing ones alone instead of dropping them.
+      await client.query(
+        `DELETE FROM customer_services cs
+          USING services s
+          WHERE s.id = cs.service_id
+            AND s.is_enabled
+            AND cs.customer_id = $1
+            AND cs.service_id <> ALL($2::int[])`,
+        [customerId, wantedIds]
+      );
 
       for (const item of items) {
         await client.query(

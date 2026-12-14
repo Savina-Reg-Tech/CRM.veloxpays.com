@@ -12,6 +12,7 @@ import SuperAdminDashboard from '@/features/dashboard/super-admin/SuperAdminDash
 import EmployeeDashboard from '@/features/dashboard/employee/EmployeeDashboard'
 import EmployeesPage from '@/features/employees/pages/EmployeesPage'
 import SettingsPage from '@/features/settings/pages/SettingsPage'
+import ServicesPage from '@/features/services/pages/ServicesPage'
 import CustomersPage from '@/features/customers/pages/CustomersPage'
 import ApprovalsPage from '@/features/approvals/pages/ApprovalsPage'
 import VerificationDashboardPage from '@/features/verification/pages/VerificationDashboardPage'
@@ -114,6 +115,7 @@ export const appRoutes: RouteObject[] = [
             children: [
               { path: '/dashboard/admin',               element: <SuperAdminDashboard /> },
               { path: '/dashboard/settings',            element: <SettingsPage /> },
+              { path: '/dashboard/services',            element: <ServicesPage /> },
               { path: '/dashboard/verification-review', element: <VerificationReviewPage /> },
               // ── Form Builder ──────────────────────────────────────
               { path: '/dashboard/forms',                        element: <FormsListPage /> },

@@ -30,6 +30,32 @@ const Service = {
     );
     return rows;
   },
+
+  create: async ({ code, name, description, vendor }) => {
+    const { rows } = await query(
+      `INSERT INTO services (code, name, description, vendor)
+       VALUES ($1, $2, $3, $4)
+       RETURNING ${COLS}`,
+      [code, name, description, vendor]
+    );
+    return rows[0];
+  },
+
+  findById: async (id) => {
+    const { rows } = await query(`SELECT ${COLS} FROM services WHERE id = $1 LIMIT 1`, [id]);
+    return rows[0] || null;
+  },
+
+  updateById: async (id, { name, description, vendor, is_enabled }) => {
+    const { rows } = await query(
+      `UPDATE services
+          SET name = $2, description = $3, vendor = $4, is_enabled = $5
+        WHERE id = $1
+        RETURNING ${COLS}`,
+      [id, name, description, vendor, is_enabled]
+    );
+    return rows[0] || null;
+  },
 };
 
 export default Service;

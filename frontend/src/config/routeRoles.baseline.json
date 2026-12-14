@@ -11,6 +11,10 @@
     "super_admin",
     "admin"
   ],
+  "/dashboard/services": [
+    "super_admin",
+    "admin"
+  ],
   "/dashboard/verification-review": [
     "super_admin",
     "admin"

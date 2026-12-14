@@ -68,15 +68,8 @@ export interface ResetPasswordResult {
 }
 
 // ── Services (master catalog) ────────────────────────────────────
-export const SERVICE_CODES = [
-  'FLIGHTS',
-  'LOUNGE',
-  'ASSIST',
-  'ESIM',
-  'EGIFT',
-  'MTO',
-] as const
-export type ServiceCode = (typeof SERVICE_CODES)[number]
+/** e.g. 'ESIM' — admins add services on the Services page, so the set isn't fixed. */
+export type ServiceCode = string
 
 export interface ServiceCatalogItem {
   id: number
@@ -87,6 +80,16 @@ export interface ServiceCatalogItem {
   is_enabled: boolean
   created_at: string
 }
+
+export interface CreateServiceInput {
+  code: string
+  name: string
+  description: string | null
+  vendor: string | null
+}
+
+/** Only the fields to change; a service's code is permanent. */
+export type UpdateServiceInput = Partial<Omit<CreateServiceInput, 'code'> & { is_enabled: boolean }>
 
 // ── Customers (end-customer personal info) ───────────────────────
 export const CUSTOMER_SOURCES = ['manual', 'veloxpays-sync'] as const

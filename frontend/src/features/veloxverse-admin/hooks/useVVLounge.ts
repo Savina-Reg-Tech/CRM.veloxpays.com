@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { vvLoungeService, type LoungeVisitsParams } from '../vvAdminService'
+import type { LoungeCatalogueFilters } from '../types'
 
 export function useVVLoungeVisits(params: LoungeVisitsParams = {}) {
   return useQuery({
@@ -46,5 +47,22 @@ export function useVVCustomerLoungeVisits(userId: string | undefined, email: str
       )
     },
     enabled: !!userId && !!normalizedEmail,
+  })
+}
+
+export function useVVLoungeCatalogue(params: LoungeCatalogueFilters & { page: number; limit: number }) {
+  return useQuery({
+    placeholderData: keepPreviousData,
+    queryKey: ['vv-lounge', 'catalogue', params],
+    queryFn: () => vvLoungeService.getCatalogue(params),
+  })
+}
+
+/** Countries that have venues of this service, for the country filter. */
+export function useVVLoungeCatalogueFacets(type: LoungeCatalogueFilters['type']) {
+  return useQuery({
+    queryKey: ['vv-lounge', 'catalogue-facets', type],
+    queryFn: () => vvLoungeService.getCatalogueFacets(type),
+    staleTime: 5 * 60_000,
   })
 }

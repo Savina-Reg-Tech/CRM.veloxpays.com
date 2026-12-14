@@ -26,6 +26,7 @@ const GUARDED_PATHS: Record<keyof typeof ROUTE_ROLES, readonly string[]> = {
   admin: [
     '/dashboard/admin',
     '/dashboard/settings',
+    '/dashboard/services',
     '/dashboard/verification-review',
     '/dashboard/forms',
     '/dashboard/forms/builder/:id',

@@ -1,10 +1,12 @@
 import api from '@/lib/axios'
 import type {
   ApiResponse,
+  CreateServiceInput,
   Customer,
   CustomerPayload,
   Paginated,
   ServiceCatalogItem,
+  UpdateServiceInput,
 } from '@/types'
 
 export interface ListCustomersParams {
@@ -44,6 +46,22 @@ export const customerService = {
 export const serviceCatalogClient = {
   list: async (): Promise<ServiceCatalogItem[]> => {
     const res = await api.get<ApiResponse<ServiceCatalogItem[]>>('/services')
+    return res.data.data
+  },
+
+  /** Including services that are switched off (Services page). */
+  listAll: async (): Promise<ServiceCatalogItem[]> => {
+    const res = await api.get<ApiResponse<ServiceCatalogItem[]>>('/services', { params: { includeDisabled: true } })
+    return res.data.data
+  },
+
+  create: async (input: CreateServiceInput): Promise<ServiceCatalogItem> => {
+    const res = await api.post<ApiResponse<ServiceCatalogItem>>('/services', input)
+    return res.data.data
+  },
+
+  update: async (id: number, input: UpdateServiceInput): Promise<ServiceCatalogItem> => {
+    const res = await api.patch<ApiResponse<ServiceCatalogItem>>(`/services/${id}`, input)
     return res.data.data
   },
 }

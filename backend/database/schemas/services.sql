@@ -5,7 +5,8 @@
 --
 --  id          SERIAL PRIMARY KEY
 --  code        VARCHAR(32) NOT NULL UNIQUE
---              CHECK (FLIGHTS | LOUNGE | ASSIST | ESIM | EGIFT | MTO)
+--              (the original CHECK list was dropped in migration 007; admins add
+--              services on the CRM's Services page)
 --  name        VARCHAR(120) NOT NULL
 --  description TEXT
 --  vendor      VARCHAR(120)
@@ -13,5 +14,5 @@
 --  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 --
 -- Indexes: code, is_enabled
--- Seeded with the 6 codes listed above.
+-- Seeded with FLIGHTS, LOUNGE, ASSIST, ESIM, EGIFT and MTO.
 -- ─────────────────────────────────────────────────────────────────────────────
