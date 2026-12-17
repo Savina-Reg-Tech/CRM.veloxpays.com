@@ -407,6 +407,74 @@ export interface LoungeStats {
   cancelledVisits: number
 }
 
+export type CatalogueServiceType = 'LOUNGE' | 'FAST_TRACK' | 'DINING' | 'FITNESS'
+
+/**
+ * One venue of `GET /lounge/admin/catalogue` — VeloxVerse's stored copy of the DragonPass
+ * catalogue (what exists, not who booked). null = not known.
+ */
+export interface CatalogueVenue {
+  venueId: string
+  type: CatalogueServiceType
+  name: string
+  /** Can be a rail station code such as "013". */
+  airportCode: string | null
+  airportName: string | null
+  city: string | null
+  countryCode: string | null
+  countryName: string | null
+  terminal: string | null
+  area: string | null
+  directions: string | null
+  /** closed = temporarily closed / under maintenance. */
+  status: 'available' | 'closed'
+  openStatus: 'OPEN' | 'CLOSED' | 'UNKNOWN'
+  timeZone: string | null
+  /** Venue local time, Monday first. */
+  openingHours: { day: string; hours: string }[]
+  booking: {
+    prebook: boolean | null
+    /** null = not known yet, or not a lounge. */
+    walkIn: boolean | null
+    minNoticeHours: number | null
+    maxGuestsPerBooking: number | null
+    /** DragonPass rules, not a refund promise. */
+    cancellable: boolean | null
+    cancelNoticeHours: number | null
+  }
+  maxStayMinutes: number | null
+  childPolicy: string | null
+  /** DragonPass's listed price, before VeloxVerse margin — never the customer price. */
+  supplierPrice: { amountCents: number; currency: string; prebookingFeeCents: number | null } | null
+  lastSyncedAt: string | null
+}
+
+/** Catalogue filters shared by the list and the CSV export. Blank = not filtered. */
+export interface LoungeCatalogueFilters {
+  type: CatalogueServiceType | 'ALL'
+  search: string
+  /** 2-letter code. */
+  country: string
+  airport: string
+  /** Lounges only. */
+  booking: '' | 'prebook' | 'walk_in_only'
+  status: '' | 'available' | 'closed'
+  openNow: boolean
+}
+
+export interface LoungeCataloguePage {
+  venues: CatalogueVenue[]
+  pagination: VVPagination
+  /** Newest catalogue refresh (ISO UTC). */
+  lastSyncedAt: string | null
+}
+
+export interface CatalogueCountry {
+  code: string
+  name: string
+  count: number
+}
+
 export interface Paginated<T> {
   items: T[]
   total: number

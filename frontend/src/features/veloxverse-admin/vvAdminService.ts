@@ -4,7 +4,7 @@ import type {
   RecentActivity, RecentActivityPage, OrderStats, CustomerSpendingResult, CardCharges,
   AdminOrderRow, AdminOrderDetail, VVPagination, EsimCancelResult,
   LoungeVisit, LoungeVisitDetail, AdminLoungeMembership, LoungeStats, Paginated,
-  LoungeBookingTypeFilter, LoungeResourceType,
+  LoungeBookingTypeFilter, LoungeResourceType, LoungeCatalogueFilters, LoungeCataloguePage, CatalogueCountry,
   AdminTransferBooking, TransferCancelReason, TransferCancelResult,
   PromoCode, PromoCodeStats, CreatePromoCodeInput, PromoUsagesPage, PromoUsageFilters,
   PricingRule, PricingAuditEntry,
@@ -35,6 +35,7 @@ import type {
 } from './types'
 import { limitOrZero } from './pointsLimits'
 import { billingParams } from './billingReports'
+import { catalogueParams } from './loungeCatalogue'
 
 /** An older VeloxVerse doesn't send the per-order limits — a missing one means "no limit" (0). */
 function normalizePointsSettings(settings: PointsSettings): PointsSettings {
@@ -281,6 +282,21 @@ export const vvLoungeService = {
   async getVisitDetail(visitId: string) {
     const { data } = await api.get<VVResponse<{ visit: LoungeVisitDetail }>>(`${VV}/lounge/admin/visits/${visitId}`)
     return data.data.visit
+  },
+  /** Every venue VeloxVerse offers (its stored DragonPass catalogue), not bookings. */
+  async getCatalogue({ page, limit, ...filters }: LoungeCatalogueFilters & { page: number; limit: number }) {
+    const { data } = await api.get<VVResponse<LoungeCataloguePage>>(`${VV}/lounge/admin/catalogue`, {
+      params: { ...catalogueParams(filters), page, limit },
+    })
+    return data.data
+  },
+  async getCatalogueFacets(type: LoungeCatalogueFilters['type']) {
+    const { data } = await api.get<VVResponse<{ countries: CatalogueCountry[] }>>(`${VV}/lounge/admin/catalogue/facets`, { params: { type } })
+    return data.data
+  },
+  /** CSV of every venue matching the list filters (not just the page on screen). */
+  exportCatalogue(filters: LoungeCatalogueFilters) {
+    return downloadVVCsv(`${VV}/lounge/admin/catalogue/export.csv`, catalogueParams(filters), 'lounge-catalogue')
   },
 }
 
