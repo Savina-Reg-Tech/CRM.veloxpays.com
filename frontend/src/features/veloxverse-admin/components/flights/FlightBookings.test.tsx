@@ -13,7 +13,7 @@ const svc = vi.hoisted(() => ({ list: vi.fn(), getDetail: vi.fn(), resolve: vi.f
 
 // jsdom has no layout, so focus-trap can't find tabbable nodes — trapping isn't under test here.
 vi.mock('focus-trap-react', () => ({ default: ({ children }: { children: React.ReactNode }) => children }))
-vi.mock('../../vvAdminService', () => ({ vvFlightBookingService: svc, pickdropEmailsService: {} }))
+vi.mock('../../vvAdminService', () => ({ vvFlightBookingService: svc, vvFlightChangeService: { list: async () => ({ rows: [], total: 0, page: 1, limit: 100 }) }, pickdropEmailsService: {} }))
 
 const { default: ListPage } = await import('../../pages/VVFlightBookingsPage')
 const { default: DetailPage } = await import('../../pages/VVFlightBookingDetailPage')
@@ -99,14 +99,14 @@ function renderAt(path: string) {
     ],
     { initialEntries: [path] },
   )
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>,
   )
-  return { router, user: userEvent.setup() }
+  return { router, unmount, user: userEvent.setup() }
 }
 
 const failButton = () => screen.findByRole('button', { name: 'Mark as failed and refund' })
@@ -128,6 +128,15 @@ describe('flight bookings list', () => {
     expect(screen.getByText('Unconfirmed for over 72 hours')).toBeInTheDocument()
     expect(screen.getByText('3 days ago')).toBeInTheDocument()
     expect(screen.getByText('1 Dec 2026 · one way')).toBeInTheDocument()
+  })
+
+  it('shows the airline and the references of each booking', async () => {
+    svc.list.mockResolvedValue(listData([booking({ pnr: '32ILG3J' })]))
+    renderAt(LIST)
+    expect(await screen.findByText('Air Example')).toBeInTheDocument()
+    expect(screen.getByText('PNR 32ILG3J')).toBeInTheDocument()
+    expect(screen.getByText('TF ref TFB-77')).toBeInTheDocument()
+    expect(screen.getByText('1 passenger')).toBeInTheDocument()
   })
 
   it('"All bookings" drops needsReview, and filters go to the API', async () => {
@@ -196,6 +205,36 @@ describe('flight booking detail', () => {
     await user.click(screen.getByRole('button', { name: 'Copy TravelFusion booking ID' }))
     expect(writeText).toHaveBeenCalledWith('TFB-77')
     expect(screen.queryByRole('button', { name: 'Copy PNR' })).not.toBeInTheDocument()
+  })
+
+  it('shows the contact given to the airline, the answers, add-ons, flight times and the test badge', async () => {
+    const contact = { email: 'asha@example.com', mobilePhone: '+61412345678', homePhone: '+61298765432', address: { street: '1 Test Rd', city: 'Sydney', postcode: '2000', countryCode: 'AU' } }
+    svc.getDetail.mockResolvedValue(
+      booking({
+        simulated: true,
+        contact,
+        airlineAnswers: [{ passengerIndex: 0, label: 'Passport issue date', value: '01/02/2020' }, { passengerIndex: null, label: 'GST company name', value: 'Acme' }],
+        addOns: [{ passengerIndex: 0, kind: 'baggage', label: 'Cabin bag', detail: '1 bag - 7Kg', flight: null, price: null }],
+        flights: [{ direction: 'outward', flightNumber: '718', flightCode: 'AK718', origin: 'SIN', destination: 'KUL', departs: '25/01/2027-20:15', arrives: '25/01/2027-21:25' }],
+      }),
+    )
+    const { unmount } = renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText('Test booking')).toBeInTheDocument()
+    for (const text of ['+61412345678', '+61298765432', '1 Test Rd, Sydney, 2000, AU', 'Passport issue date: 01/02/2020', 'GST company name: Acme', 'Cabin bag: 1 bag - 7Kg', 'AK718', '25/01/2027 20:15 → 25/01/2027 21:25']) {
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
+    expect(screen.queryByText('Same as mobile')).not.toBeInTheDocument()
+    unmount()
+    svc.getDetail.mockResolvedValue(booking({ contact: { ...contact, homePhone: contact.mobilePhone } }))
+    renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText('Same as mobile')).toBeInTheDocument()
+    expect(screen.queryByText('Test booking')).not.toBeInTheDocument()
+  })
+
+  it('an older booking without the new fields shows no contact card', async () => {
+    renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText('Ms Asha K Rao')).toBeInTheDocument()
+    expect(screen.queryByText('Contact given to the airline')).not.toBeInTheDocument()
   })
 
   it('without canResolve: shows why and offers no actions', async () => {
@@ -361,6 +400,34 @@ describe('payment amounts', () => {
     expect(screen.getByText(/620\.00.*to card/)).toBeInTheDocument()
   })
 
+  it('shows the promo code between the total and the credit, and nothing without one', async () => {
+    const promo = { amountCents: 2_000, currency: 'USD', code: 'FLY20' }
+    const paid = { ...pricing, promo, payment: { amountCents: 38_000, currency: 'USD' } }
+    svc.getDetail.mockResolvedValue(booking({ pricing: paid }))
+    const withCredit = renderAt(`${LIST}/FLT-1001`)
+    const row = (await screen.findByText('Promo code FLY20')).parentElement!
+    expect(row).toHaveTextContent('−USD 20.00')
+    expect(row).toHaveTextContent("counted against Velox's margin first")
+    expect(row.previousElementSibling).toHaveTextContent('Booking total')
+    expect(row.nextElementSibling).toHaveTextContent('Account credit applied')
+    expect(screen.getByText('Paid after promo code and credit').parentElement).toHaveTextContent('USD 380.00')
+    withCredit.unmount()
+
+    svc.getDetail.mockResolvedValue(booking({ pricing: { ...paid, credit: null } }))
+    const noCredit = renderAt(`${LIST}/FLT-1001`)
+    expect(await screen.findByText('Paid after promo code')).toBeInTheDocument()
+    noCredit.unmount()
+
+    // An older VeloxVerse: no promo fields anywhere, with and without `pricing`.
+    for (const older of [pricing, undefined]) {
+      svc.getDetail.mockResolvedValue(booking({ pricing: older }))
+      const view = renderAt(`${LIST}/FLT-1001`)
+      expect(await screen.findByText('pay-1')).toBeInTheDocument()
+      expect(screen.queryByText(/Promo code/)).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
   it('shows "—" for the booking total of a historical booking', async () => {
     svc.getDetail.mockResolvedValue(booking({ pricing: { ...pricing, approved: null, credit: null, refunds: [], historical: true } }))
     renderAt(`${LIST}/FLT-1001`)
@@ -396,11 +463,94 @@ describe('payment amounts', () => {
     expect(screen.getByText(/Failed attempt/)).toBeInTheDocument()
   })
 
+  it('names the fare the customer picked, and nothing when there is none', async () => {
+    for (const [fareCard, text] of [
+      [{ kind: 'VELOX', tier: 'SAVER', name: 'Saver' }, 'Saver'],
+      [{ kind: 'AIRLINE', tier: 'SAVER', name: 'Value' }, 'Value (airline fare)'],
+      [null, null],
+      [undefined, null],
+    ] as const) {
+      svc.getDetail.mockResolvedValue(booking({ fareCard }))
+      const view = renderAt(`${LIST}/FLT-1001`)
+      await screen.findByText('Cabin')
+      if (text) expect(screen.getByText('Fare').nextElementSibling).toHaveTextContent(new RegExp(`^${text.replace(/[()]/g, '\\$&')}$`))
+      else expect(screen.queryByText('Fare')).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('shows the Velox margin and its rule, and nothing when there is none', async () => {
+    const velox: FlightBookingDetail['velox'] = {
+      marginCents: 250_000, addOnCents: 0, currency: 'INR', refundOption: 'B',
+      terms: { ruleId: 'r1', tier: 'SAVER', type: 'PERCENT', percent: 5, units: 1 },
+    }
+    svc.getDetail.mockResolvedValue(booking({ pricing, velox }))
+    const { unmount } = renderAt(`${LIST}/FLT-1001`)
+    const margin = (await screen.findByText('Velox margin')).parentElement!
+    expect(margin).toHaveTextContent('INR 2,500.00')
+    expect(margin).toHaveTextContent('Saver · 5%')
+    expect(margin).toHaveTextContent('On cancellation: option B')
+    expect(screen.queryByText('Flexi add-on')).not.toBeInTheDocument()
+    expect(screen.queryByText('Free extras paid by Velox')).not.toBeInTheDocument()
+    unmount()
+
+    const flexi = { ruleId: 'f', addOnCents: 3_000, free: ['seat' as const], cancelPercent: 25, capCents: 6_000 }
+    svc.getDetail.mockResolvedValue(
+      booking({ pricing, velox: { ...velox, addOnCents: 160_000, coveredCents: 50_000, capCents: 320_000, terms: { ...velox.terms, tier: 'FLEXI', flexi } } }),
+    )
+    const sold = renderAt(`${LIST}/FLT-1001`)
+    const addOn = (await screen.findByText('Flexi add-on')).parentElement!
+    expect(addOn).toHaveTextContent('INR 1,600.00')
+    expect(addOn).toHaveTextContent('free seat · 25% of cancellation fee · cap AUD 60.00')
+    expect(screen.getByText('Free extras paid by Velox').parentElement).toHaveTextContent('−INR 500.00')
+    expect(screen.queryByText('Paid by Velox for date changes')).not.toBeInTheDocument()
+    expect(screen.queryByText('Flexi limit left')).not.toBeInTheDocument()
+    sold.unmount()
+
+    svc.getDetail.mockResolvedValue(
+      booking({ pricing, velox: { ...velox, addOnCents: 160_000, changeHelpCents: 70_000, capLeftCents: 200_000, terms: { ...velox.terms, tier: 'FLEXI', flexi: { ...flexi, changePercent: 25 } } } }),
+    )
+    const changed = renderAt(`${LIST}/FLT-1001`)
+    expect((await screen.findByText('Paid by Velox for date changes')).parentElement).toHaveTextContent('INR 700.00')
+    expect(screen.getByText('Flexi limit left').parentElement).toHaveTextContent('INR 2,000.00')
+    expect(screen.getByText('Flexi add-on').parentElement).toHaveTextContent('25% of date change fee')
+    changed.unmount()
+
+    for (const none of [undefined, null]) {
+      svc.getDetail.mockResolvedValue(booking({ pricing, velox: none }))
+      const view = renderAt(`${LIST}/FLT-1001`)
+      expect(await screen.findByText('Booking total')).toBeInTheDocument()
+      expect(screen.queryByText('Velox margin')).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
   it('shows "Not charged" and a list chip for an uncharged booking', async () => {
     const row = booking({ pricing: { ...pricing, paymentState: 'not_charged', payment: null, card: null, credit: null, refunds: [] } })
     svc.list.mockResolvedValue(listData([row]))
     svc.getDetail.mockResolvedValue(row)
     renderAt(LIST)
     expect(await screen.findByText('Not charged')).toBeInTheDocument()
+  })
+})
+
+describe('flight bookings list: an open cancellation', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each(['card', 'table'])('%s: badge under the booking status only while it is open', async (form) => {
+    if (form === 'table') vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    svc.list.mockResolvedValue(
+      listData([
+        booking({ orderNo: 'FLT-1', cancellation: { reference: 'CXL-1', status: 'REQUESTED' } }),
+        booking({ orderNo: 'FLT-2', cancellation: { reference: 'CXL-2', status: 'REJECTED' } }),
+        booking({ orderNo: 'FLT-3', cancellation: null }),
+        booking({ orderNo: 'FLT-4' }),
+      ]),
+    )
+    renderAt(LIST)
+    const badge = await screen.findByText('Requested — not cancelled yet')
+    expect(badge.closest(form === 'table' ? 'tr' : 'li')).toHaveTextContent('FLT-1')
+    expect(screen.queryAllByRole('table')).toHaveLength(form === 'table' ? 1 : 0)
+    expect(screen.queryByText('Airline declined')).not.toBeInTheDocument()
   })
 })

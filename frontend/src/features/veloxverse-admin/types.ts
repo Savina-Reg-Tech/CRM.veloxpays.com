@@ -25,6 +25,13 @@ export interface AnalyticsOverview {
   benefitBookings: number
   transferRevenue: number
   transferBookings: number
+  /** Paid flights plus paid date changes. This and the fields below are absent on an older VeloxVerse. */
+  flightRevenue?: number
+  flightBookings?: number
+  topupRevenue?: number
+  topups?: number
+  clubRevenue?: number
+  clubMemberships?: number
   fxSkippedCurrencies: string[]
 }
 
@@ -62,7 +69,7 @@ export interface PopularPackagesResult {
 export type ActivityDirection = 'credit' | 'debit'
 /** Known recent-activity types. VeloxVerse may add more — render an unknown one as its raw string
  * (see activityTypeLabel), never assume this list is complete. */
-export type KnownActivityType = 'ESIM' | 'ESIM_TOPUP' | 'CLUB' | 'LOUNGE' | 'BENEFIT' | 'TRANSFER' | 'REFUND'
+export type KnownActivityType = 'ESIM' | 'ESIM_TOPUP' | 'CLUB' | 'LOUNGE' | 'BENEFIT' | 'TRANSFER' | 'FLIGHT' | 'FLIGHT_CHANGE' | 'REFUND'
 // `string & {}` keeps autocomplete for the known values while still admitting new ones.
 export type ActivityType = KnownActivityType | (string & {})
 
@@ -104,8 +111,11 @@ export interface CustomerSpending {
   esimSpend: number
   loungeSpend: number
   benefitSpend: number
+  /** Flights and their date changes. */
   travelSpend: number
   transferSpend: number
+  /** VeloxClub — absent on an older VeloxVerse. */
+  clubSpend?: number
   /** What the customer actually paid in each currency, unconverted (the *Spend fields above are
    * FX-converted into CustomerSpendingResult.currency for ranking). Absent on older VeloxVerse builds. */
   nativeSpend?: { currency: string; amount: number }[]
@@ -134,6 +144,7 @@ export type CardChargeService =
   | 'TRANSFER'
   | 'CLUB_MEMBERSHIP'
   | 'FLIGHT_BOOKING'
+  | 'FLIGHT_CHANGE'
   | (string & {})
 
 export interface CardChargesByService {
@@ -802,12 +813,14 @@ export interface CreatePromoCodeInput {
   maxUses?: number | null
   maxUsesPerUser?: number | null
   isActive?: boolean
+  /** ISO instants. FLIGHT codes need both, the end after the start. */
+  startsAt?: string | null
   expiresAt?: string | null
 }
 
 // ── Pricing Rules ───────────────────────────────────────────────────
 export type VVServiceType = 'ALL' | 'LOUNGE' | 'DINING' | 'FAST_TRACK' | 'FITNESS' | 'TRANSFER' | 'FLIGHT' | 'HOTEL' | 'CAR_RENTAL' | 'ESIM'
-export type VVRuleType = 'PROFIT_MARGIN' | 'SURGE_PRICING' | 'REFUND_PROTECTION'
+export type VVRuleType = 'PROFIT_MARGIN' | 'SURGE_PRICING' | 'REFUND_PROTECTION' | 'FLIGHT_MARGIN' | 'FLIGHT_FLEXI' | 'FLIGHT_CARDS' | 'FLIGHT_REFUND_POLICY'
 export type VVRuleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
 export interface PricingRule {
@@ -827,6 +840,132 @@ export interface PricingRule {
   updatedByEmail?: string
   createdAt: string
   updatedAt: string
+}
+
+// Flights only (`serviceType: 'FLIGHT'`). Amounts are always AUD cents.
+export type FareTier = 'VV_SPECIAL' | 'SAVER' | 'FLEXI'
+/** Domestic = both airports in the same country, whichever country that is. */
+export type FlightTrip = 'DOMESTIC' | 'INTERNATIONAL' | 'ANY'
+export type FlightCabin = 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST'
+/** Velox's own charges on a cancellation — A: all refunded, B: margin refunded, Flexi add-on kept, C: both kept. */
+export type FlightRefundOption = 'A' | 'B' | 'C'
+
+/** Which flights a rule is for. A condition left out means "any". */
+export interface FlightRuleConditions {
+  trip?: FlightTrip
+  /** Airline codes or TravelFusion supplier names. */
+  airlines?: string[]
+  cabins?: FlightCabin[]
+  /** A route matches in both directions. */
+  origin?: string
+  destination?: string
+  /** Departure countries, ISO-2. */
+  countries?: string[]
+}
+
+/** `config` of a FLIGHT_MARGIN rule. */
+export interface FlightMarginConfig extends FlightRuleConditions {
+  tier: FareTier
+  type: 'PERCENT' | 'FIXED'
+  /** PERCENT: 0–100, of the airline fare (not bags, seats or meals). */
+  percent?: number
+  /** FIXED: whole AUD cents per passenger. */
+  amountCents?: number
+  countInfants?: boolean
+  perDirection?: boolean
+  trip: FlightTrip
+}
+
+export type FlexiExtra = 'seat' | 'meal' | 'baggage'
+
+/** `config` of a FLIGHT_FLEXI rule. Amounts are only there when Flexi is sold. */
+export interface FlightFlexiConfig extends FlightRuleConditions {
+  /** false = Flexi is not sold where this rule applies. */
+  available: boolean
+  /** AUD cents. */
+  addOnCents?: number
+  /** PASSENGER = adults + children, once per trip. */
+  per?: 'PASSENGER' | 'BOOKING'
+  /** What Velox pays for. */
+  free?: FlexiExtra[]
+  /** Share of the airline's cancellation fee Velox pays. */
+  cancelPercent?: number
+  /** Share of the airline's date change fee Velox pays, never of a dearer fare. */
+  changePercent?: number
+  /** Most Velox pays per booking, everything together. */
+  capCents?: number
+}
+
+/** The Flexi deal on one flight, AUD cents for the whole booking. */
+export interface FlexiTerms {
+  ruleId: string
+  addOnCents: number
+  free: FlexiExtra[]
+  cancelPercent: number
+  /** 0 while date changes are switched off in VeloxVerse; missing on older bookings. */
+  changePercent?: number
+  capCents: number
+}
+
+/** One of our fare cards. Plain text, shown to customers. */
+export interface FlightCardContent {
+  /** Decides the margin rule; each tier at most once. */
+  tier: FareTier
+  name: string
+  enabled: boolean
+  badge?: string
+  description?: string
+  bullets?: string[]
+  /** VV_SPECIAL only: show the Saver total struck through. */
+  strikeThrough?: boolean
+}
+
+/** `config` of a FLIGHT_CARDS rule. */
+export interface FlightCardsConfig {
+  /** Our cards, or the airline's own fares. */
+  mode: 'VELOX' | 'AIRLINE'
+  /** Left out = all airlines. */
+  airlines?: string[]
+  /** In display order. Left out on a named-airline rule = the all-airlines rule's cards. */
+  cards?: FlightCardContent[]
+}
+
+export interface FlightMarginPreviewInput {
+  origin: string
+  destination: string
+  cabinClass?: FlightCabin
+  airlineCode?: string
+  tier?: FareTier
+  fareCents: number
+  adults?: number
+  children?: number
+  infants?: number
+  roundTrip?: boolean
+  /** Try this rule as if it were published. */
+  ruleId?: string
+}
+
+export interface FlightMarginPreview {
+  trip: 'DOMESTIC' | 'INTERNATIONAL'
+  tier: FareTier
+  currency: string
+  fareCents: number
+  marginCents: number
+  /** The Flexi add-on, inside `totalCents`. Missing on an older VeloxVerse. */
+  addOnCents?: number
+  totalCents: number
+  /** The rule that applied; null = no margin. */
+  ruleId: string | null
+  rule: (FlightMarginConfig & { id: string }) | null
+  /** Only when `ruleId` was sent. */
+  previewedRuleApplies?: boolean
+  refundOption: FlightRefundOption
+  /** null = no cards for this airline: one result per fare. Missing on an older VeloxVerse. */
+  /** null = Flexi is not sold on this flight. */
+  flexi?: FlexiTerms | null
+  cardMode?: FlightCardsConfig['mode'] | null
+  /** Enabled cards only, AUD. */
+  cards?: Array<FlightCardContent & { marginCents: number; addOnCents?: number; totalCents: number }>
 }
 
 export interface PricingAuditEntry {
@@ -882,7 +1021,7 @@ export interface VVAdminUserDetail {
   /** Matches `presentOrder()` in veloxverse's order.service.ts — `priceUsd` (major units,
    * "Usd" is legacy naming) paired with the order's real `currency`, NOT a `sellingPrice`
    * field (that name doesn't exist on the actual API response). */
-  orders: { orderNo: string; packageName: string; status: string; priceUsd: number | null; currency: string }[]
+  orders: { orderNo: string; packageName: string; status: string; priceUsd: number | null; currency: string; createdAt?: string }[]
   devices: { id: string; name: string; brand?: string; model?: string; deviceType: string; esimCompatible?: boolean }[]
 }
 
@@ -935,9 +1074,10 @@ export interface VVAdminTicketFilters {
 
 export interface VVAdminSearchResult {
   id: string
-  caseId: string
-  type: 'TICKET' | 'ESIM' | 'LOUNGE' | 'BENEFIT'
-  subject: string
+  caseId: string | null
+  /** VeloxVerse may add more — an unknown one shows as sent. */
+  type: 'TICKET' | 'ESIM' | 'LOUNGE' | 'BENEFIT' | 'TRANSFER' | 'FLIGHT' | (string & {})
+  title: string
   status: string
 }
 
@@ -1951,7 +2091,7 @@ export type BillingPaymentStatus =
 
 export type BillingOutcome = 'paid' | 'pending' | 'failed'
 
-export type BillingService = 'ESIM_ORDER' | 'ESIM_TOPUP' | 'TRANSFER' | 'LOUNGE_VISIT' | 'CLUB_MEMBERSHIP' | 'FLIGHT_BOOKING'
+export type BillingService = 'ESIM_ORDER' | 'ESIM_TOPUP' | 'TRANSFER' | 'LOUNGE_VISIT' | 'CLUB_MEMBERSHIP' | 'FLIGHT_BOOKING' | 'FLIGHT_CHANGE'
 
 export interface BillingCustomer {
   id: string
@@ -2321,20 +2461,26 @@ export interface FlightRefund {
   at: string | null
 }
 
-/** Five different amounts — never add them up or relabel one as another. */
+/** Different amounts — never add them up or relabel one as another. */
 export interface FlightPricing {
   /** 1. The airline's fare, in the airline's currency. */
   airline: FlightMoney
   /** 2. The total the customer approved, in their currency. null = booked before this was recorded. */
   approved: FlightMoney | null
+  /** Promo code discount taken off `approved`. Absent when no code was used, or on an older VeloxVerse. */
+  promo?: FlightMoney & { code: string | null }
   /** 3. Account credit applied (customer currency). */
   credit: FlightMoney | null
-  /** 4. Actually paid in the customer's currency = approved − credit. null if nothing was taken. */
+  /** 4. Actually paid in the customer's currency = approved − promo − credit. null if nothing was taken. */
   payment: FlightMoney | null
   /** 5. Charged to the card, in AUD. null for credit-only or not charged. */
   card: FlightMoney | null
   paymentState: 'none' | 'not_charged' | 'paid' | 'refunding' | 'refunded'
   refunds: FlightRefund[]
+  /** Velox's margin — already inside `approved`, never add it. */
+  serviceFee?: FlightMoney
+  /** Flexi bookings: the add-on inside `approved`, and the free extras already taken off it. */
+  flexi?: { addOn: FlightMoney; covered: FlightMoney }
   /** true when `approved` is null. */
   historical: boolean
 }
@@ -2391,6 +2537,8 @@ export interface FlightBookingRow {
   tfStatus: string | null
   sentToAirlineAt: string | null
   refundState: 'pending' | 'issued' | null
+  /** The latest cancellation, open or closed; null = none. Missing on an older VeloxVerse. */
+  cancellation?: { reference: string; status: FlightCancellationStatus } | null
   createdAt: string
   updatedAt: string
 }
@@ -2405,19 +2553,62 @@ export interface FlightPassenger {
   nationality: string | null
   /** Already masked by VeloxVerse. */
   passportNumber: string | null
+  /** Missing on an older VeloxVerse, like `age`. */
+  passportExpiry?: string | null
+  age?: number
   email: string | null
   phone: string | null
+}
+
+/** The booker's contact exactly as the airline was given it. */
+export interface FlightContact {
+  email: string
+  mobilePhone: string
+  /** The same as `mobilePhone` when the customer gave no home phone. */
+  homePhone: string
+  address: { street: string; city: string; state?: string; postcode: string; countryCode: string }
+}
+
+/** An answer to one of the airline's own questions; `passengerIndex` null = the whole booking. */
+export interface FlightAirlineAnswer {
+  passengerIndex: number | null
+  label: string
+  value: string
+}
+
+export interface FlightAddOn {
+  passengerIndex: number | null
+  kind: 'baggage' | 'meal' | 'seat'
+  label: string
+  detail: string
+  flight: string | null
+  /** Major units, in the airline's currency. */
+  price: { amount: number; currency: string } | null
+}
+
+export interface FlightLeg {
+  direction: 'outward' | 'return'
+  flightNumber: string | null
+  flightCode?: string
+  origin: string
+  destination: string
+  /** Local airport time, "dd/mm/yyyy-hh:mm". */
+  departs: string | null
+  arrives: string | null
 }
 
 export interface FlightPayment {
   id: string
   status: string
-  /** Excludes any wallet credit — the order price is `amountCents + creditAppliedCents`. */
+  /** What was paid after any promo discount and wallet credit. */
   amountCents: number
   currency: string
   cardAmountCents: number | null
   cardCurrency: string | null
   creditAppliedCents: number
+  /** Promo discount already taken off; 0 when none, missing on an older VeloxVerse. */
+  promoDiscountCents?: number
+  promoCode?: string | null
 }
 
 export interface FlightResolution {
@@ -2430,8 +2621,49 @@ export interface FlightResolution {
   reviewReason: string | null
 }
 
+/** Velox's own charges, frozen on the booking. Staff only. */
+export interface FlightVeloxCharges {
+  marginCents: number
+  /** The Flexi add-on; 0 on other fares. */
+  addOnCents: number
+  /** Free extras Velox paid for, already taken off the customer's total. */
+  coveredCents?: number
+  /** Most Velox pays on this booking. */
+  capCents?: number
+  /** Flexi: what is left of that limit after free extras and date changes. */
+  capLeftCents?: number
+  /** Flexi: what Velox already paid towards completed date changes. */
+  changeHelpCents?: number
+  /** The customer's currency, for all the amounts above. */
+  currency: string
+  refundOption: FlightRefundOption
+  terms: {
+    ruleId: string
+    tier: FareTier
+    type: 'PERCENT' | 'FIXED'
+    percent?: number
+    /** AUD cents. */
+    amountCents?: number
+    /** How many times the fixed amount was charged; 0 = no margin rule applied. */
+    units: number
+    /** The Flexi rule as sold, in AUD. */
+    flexi?: FlexiTerms
+  }
+}
+
 export interface FlightBookingDetail extends FlightBookingRow {
+  /** Missing on an older VeloxVerse; null when no margin applied. */
+  velox?: FlightVeloxCharges | null
+  /** The fare card the customer picked, named as they saw it. */
+  fareCard?: { kind: FlightCardsConfig['mode']; tier: FareTier; name: string } | null
   passengers: FlightPassenger[]
+  /** These five are missing on an older VeloxVerse; `contact` is null on bookings made before it was saved. */
+  contact?: FlightContact | null
+  airlineAnswers?: FlightAirlineAnswer[]
+  addOns?: FlightAddOn[]
+  flights?: FlightLeg[]
+  /** A TravelFusion test booking: no real ticket exists. */
+  simulated?: boolean
   payment: FlightPayment | null
   charge: FlightChargeDetails | null
   startBookingError: string | null
@@ -2448,6 +2680,8 @@ export interface FlightBookingListData {
 export interface FlightBookingListParams {
   /** Only `true` is accepted — omit for all bookings. */
   needsReview?: true
+  /** One customer's flights. */
+  userId?: string
   /** Comma list of statuses. */
   status?: string
   search?: string
@@ -2461,6 +2695,154 @@ export interface FlightBookingListParams {
 export type ResolveFlightBookingInput =
   | { outcome: 'SUCCEEDED'; pnr: string; supplierBookingRef?: string; note: string; confirmedWithSupplier: true }
   | { outcome: 'FAILED'; note: string; confirmedWithSupplier: true }
+
+// ── Flight date changes (/admin/travel/flight-changes) ──────────────
+export type FlightChangeStatus =
+  | 'REQUESTED'
+  | 'QUOTED'
+  | 'ACCEPTED'
+  | 'PAID'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'REJECTED'
+  | 'DECLINED'
+  | 'WITHDRAWN'
+  | 'CLOSED'
+
+export type FlightChangeRefundStatus = 'NONE' | 'PENDING' | 'ISSUED'
+
+/** Calendar dates (YYYY-MM-DD) — never shifted by timezone. */
+export interface FlightDates {
+  departureDate: string
+  returnDate: string | null
+}
+
+export interface FlightChangeLeg {
+  direction: 'outward' | 'return'
+  flightNumber: string
+  origin: string
+  destination: string
+  /** Local airport time, `dd/mm/yyyy-hh:mm`. */
+  departs: string
+  arrives: string
+}
+
+/** What the customer sees, in their currency. `airlineCents` − `veloxPaidCents` = `totalCents`, worked out by VeloxVerse. */
+export interface FlightChangeQuote extends FlightDates {
+  version: number
+  flights: string
+  airlineCents: number
+  /** The airline's change fee inside `airlineCents`. */
+  feeCents: number
+  /** Velox's part of that fee (Flexi). */
+  veloxPaidCents: number
+  totalCents: number
+  currency: string
+  expiresAt: string
+  expired: boolean
+}
+
+/** Staff only: the price as entered, and how it was converted. */
+export interface FlightChangeQuoteDetail {
+  airline: { dueCents: number; feeCents: number; currency: string }
+  /** 1 unit of the airline's currency in the customer's. */
+  fx?: { rate: number; provider: string; at: string }
+  /** Missing = no Flexi help. */
+  flexi?: { feePercent: number; capLeftCents: number; currency: string }
+}
+
+export interface FlightChangeOutcome {
+  pnr: string
+  tfBookingReference: string | null
+  flights: FlightChangeLeg[]
+  extrasKept: boolean
+  previous?: (FlightDates & { pnr: string | null }) | null
+}
+
+export interface FlightChange {
+  id: string
+  reference: string
+  orderNo: string
+  bookingStatus: string | null
+  route: string | null
+  airline: string | null
+  pnr: string | null
+  supplier: string | null
+  tfBookingReference: string | null
+  status: FlightChangeStatus
+  message: string | null
+  requestedAt: string
+  refundStatus: FlightChangeRefundStatus
+  payable: boolean
+  /** null on a paid change = it cost the customer nothing. */
+  paymentId: string | null
+  /** API = VeloxVerse makes it with the airline by itself; STAFF_REQUEST = staff do. */
+  mode: 'STAFF_REQUEST' | 'API'
+  underReview: boolean
+  /** Set when an online change needs a person. */
+  reviewReason: string | null
+  /** When an online change was sent to the airline; null = not sent. */
+  sentAt: string | null
+  newTfBookingReference: string | null
+  lastAirlineStatus: string | null
+  outcome: FlightChangeOutcome | null
+  oldDates: FlightDates
+  newDates: FlightDates
+  quote: FlightChangeQuote | null
+  quoteDetail: FlightChangeQuoteDetail | null
+  customerNote: string | null
+  staffNote: string | null
+  handledBy: string | null
+  history: CancellationHistoryEntry[]
+}
+
+export interface FlightChangeListData {
+  rows: FlightChange[]
+  total: number
+  page: number
+  limit: number
+}
+
+export interface FlightChangeListParams {
+  /** Only `true` is accepted: still being worked, oldest first. */
+  open?: true
+  /** Only `true` is accepted: online changes that need staff. */
+  review?: true
+  status?: FlightChangeStatus
+  orderNo?: string
+  page?: number
+  limit?: number
+}
+
+export interface QuoteFlightChangeInput {
+  flights: string
+  /** Everything the airline asks, and the change fee inside it — airline currency, cents. */
+  dueCents: number
+  feeCents: number
+  currency: string
+  expiresAt: string
+  /** Only when other dates than the customer's are offered. */
+  departureDate?: string
+  returnDate?: string
+  note?: string
+  confirmedWithSupplier: true
+}
+
+export interface CompleteFlightChangeInput {
+  pnr: string
+  tfBookingReference?: string
+  flights: FlightChangeLeg[]
+  extrasKept: boolean
+  note: string
+  confirmedWithSupplier: true
+}
+
+export interface OpenFlightChangeInput {
+  departureDate: string
+  /** Round trips only. */
+  returnDate?: string
+  note: string
+}
 
 // ── Flight cancellations (/admin/travel/flight-cancellations) ───────
 export type FlightCancellationStatus =
@@ -2484,6 +2866,10 @@ export interface CancellationAmounts {
   paidCents: number
   refundCents: number
   feeCents: number
+  /** Customer amounts only: the part of `feeCents` that is Velox's, not the airline's. */
+  veloxKeptCents?: number
+  /** Customer amounts only: the part of the airline's fee Velox pays (Flexi). `feeCents` is already lower by it. */
+  veloxPaidCents?: number
 }
 
 export interface CancellationHistoryEntry {
@@ -2502,6 +2888,9 @@ export interface FlightCancellation {
   route: string
   departureDate: string
   supplier: string | null
+  /** "Air Asia" / "AK". Missing on an older VeloxVerse. Not `airline`: that holds the airline's amounts. */
+  airlineName?: string | null
+  airlineCode?: string | null
   mode: FlightCancellationMode
   status: FlightCancellationStatus
   refundStatus: FlightCancellationRefundStatus
@@ -2559,6 +2948,7 @@ export type RecordCancellationOutcomeInput =
 export interface CancellationPreviewData {
   mode: FlightCancellationMode
   preview: { airline: CancellationAmounts; customer: CancellationAmounts | null } | null
+  /** Why the booking can't be cancelled at all now; null when it can, in either mode. */
   problem: string | null
 }
 
@@ -2569,3 +2959,45 @@ export interface CancelThroughApiInput {
   currency: string
 }
 
+
+// ── eSIM compatible devices ─────────────────────────────────────────
+/** One brand in VeloxVerse's "does my device support eSIM" list. */
+export interface EsimDeviceGuide {
+  id: string
+  brand: string
+  slug: string
+  sortOrder: number
+  hasSteps: boolean
+  steps: string[]
+  supportedModels: string[]
+  isActive: boolean
+  updatedAt: string
+}
+export type EsimDeviceGuideInput = Omit<EsimDeviceGuide, 'id' | 'updatedAt'>
+
+// ── Notifications staff send ────────────────────────────────────────
+export type VVNotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR'
+export interface SendNotificationInput {
+  /** Same id twice = sent once. */
+  requestId: string
+  /** null = every active customer. */
+  userId: string | null
+  title: string
+  message: string
+  type: VVNotificationType
+}
+export interface NotificationSend {
+  id: string
+  audience: 'ALL' | 'USER'
+  customer: { id: string; email: string; name: string | null } | null
+  title: string
+  message: string
+  type: VVNotificationType
+  recipients: number
+  sentByEmail: string | null
+  createdAt: string
+}
+export interface NotificationSendsPage {
+  sends: NotificationSend[]
+  pagination: VVPagination
+}

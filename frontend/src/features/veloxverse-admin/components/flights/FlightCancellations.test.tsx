@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
@@ -13,7 +13,7 @@ const svc = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), recordOutcome: vi.f
 const bookingSvc = vi.hoisted(() => ({ list: vi.fn(), getDetail: vi.fn(), resolve: vi.fn() }))
 
 vi.mock('focus-trap-react', () => ({ default: ({ children }: { children: React.ReactNode }) => children }))
-vi.mock('../../vvAdminService', () => ({ vvFlightCancellationService: svc, vvFlightBookingService: bookingSvc, pickdropEmailsService: {} }))
+vi.mock('../../vvAdminService', () => ({ vvFlightCancellationService: svc, vvFlightChangeService: { list: async () => ({ rows: [], total: 0, page: 1, limit: 100 }) }, vvFlightBookingService: bookingSvc, pickdropEmailsService: {} }))
 
 const { default: QueuePage } = await import('../../pages/VVFlightCancellationsPage')
 const { default: DetailPage } = await import('../../pages/VVFlightCancellationDetailPage')
@@ -343,6 +343,18 @@ describe('booking page: cancel this booking', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`${QUEUE}/FC-0009`))
   })
 
+  it('splits what is kept when Velox keeps some of its own charges', async () => {
+    const quote = apiPreview()
+    quote.preview!.customer!.veloxKeptCents = 1_500
+    svc.preview.mockResolvedValue(quote)
+    const { user } = renderAt(BOOKING)
+    await user.click(await screen.findByRole('button', { name: 'Cancel through TravelFusion' }))
+    const dlg = screen.getByRole('dialog')
+    expect(within(dlg).getByText('Airline fee').parentElement).toHaveTextContent('AUD 30.00')
+    expect(within(dlg).getByText('Velox charges kept').parentElement).toHaveTextContent('AUD 15.00')
+    expect(dlg).not.toHaveTextContent('Velox adds none')
+  })
+
   it('PREVIEW_CHANGED: shows the new quote and does not resend on its own', async () => {
     svc.preview.mockResolvedValue(apiPreview())
     const moved = { airline: { ...amounts, refundCents: 700_000, feeCents: 300_000 }, customer: null }
@@ -392,5 +404,108 @@ describe('booking page: cancel this booking', () => {
     renderAt(BOOKING)
     expect(await screen.findByText('A cancellation is already in progress for this booking.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('booking page: an open cancellation', () => {
+  const NO_CHANGE = "A date change can't be requested while a cancellation is open."
+  const changeButton = () => screen.queryByRole('button', { name: 'Request date change' })
+  const cancelButton = () => screen.queryByRole('button', { name: 'Cancel this booking' })
+
+  beforeEach(() => svc.preview.mockResolvedValue({ mode: 'STAFF_REQUEST', preview: null, problem: null }))
+
+  it.each([
+    ['REQUESTED', 'Requested — not cancelled yet'],
+    ['STARTING', 'Starting'],
+    ['IN_PROGRESS', 'In progress with the airline'],
+    ['UNCONFIRMED', 'Unconfirmed'],
+  ] as const)('%s: banner, link and badge; no date change, and no preview', async (status, label) => {
+    bookingSvc.getDetail.mockResolvedValue(booking({ cancellation: { reference: 'CXL-1', status } }))
+    renderAt(BOOKING)
+    const banner = await screen.findByRole('status')
+    expect(banner).toHaveTextContent(`Cancellation CXL-1 is open: ${label}.`)
+    expect(within(banner).getByRole('link', { name: 'CXL-1' })).toHaveAttribute('href', `${QUEUE}/CXL-1`)
+    expect(within(screen.getByRole('banner')).getByText(label)).toBeInTheDocument()
+    // Above the note about the final status.
+    expect(banner.compareDocumentPosition(screen.getByText('Final.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText(NO_CHANGE)).toBeInTheDocument()
+    expect(screen.getByText(/is already open$/)).toHaveTextContent('Cancellation CXL-1 is already open')
+    expect(screen.getAllByRole('link', { name: 'CXL-1' })).toHaveLength(2)
+    expect(changeButton()).not.toBeInTheDocument()
+    expect(cancelButton()).not.toBeInTheDocument()
+    expect(svc.preview).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['REJECTED', { cancellation: { reference: 'CXL-1', status: 'REJECTED' as const } }],
+    ['WITHDRAWN', { cancellation: { reference: 'CXL-1', status: 'WITHDRAWN' as const } }],
+    ['null', { cancellation: null }],
+    ['missing', {}],
+  ])('%s: no banner, both actions as before', async (_name, over) => {
+    bookingSvc.getDetail.mockResolvedValue(booking(over))
+    renderAt(BOOKING)
+    await waitFor(() => expect(cancelButton()).toBeInTheDocument())
+    expect(changeButton()).toBeInTheDocument()
+    expect(screen.queryByText(/is open:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(NO_CHANGE)).not.toBeInTheDocument()
+    expect(svc.preview).toHaveBeenCalledWith('FLT-1001')
+  })
+
+  it('the booking shows the cancellation right after it is opened, without a reload', async () => {
+    svc.openRequest.mockImplementation(async () => {
+      bookingSvc.getDetail.mockResolvedValue(booking({ cancellation: { reference: 'FC-0010', status: 'REQUESTED' } }))
+      return { reference: undefined } // stays on the booking page
+    })
+    const { user } = renderAt(BOOKING)
+    await user.click(await screen.findByRole('button', { name: 'Cancel this booking' }))
+    await user.type(within(screen.getByRole('dialog')).getByLabelText('Why is this being cancelled?'), 'Customer phoned to cancel')
+    await user.click(screen.getByRole('button', { name: 'Open cancellation' }))
+    expect(await screen.findByText(/is open:/)).toBeInTheDocument()
+    expect(changeButton()).not.toBeInTheDocument()
+  })
+
+  it("keeps the server's refusal on screen when someone else opened one first", async () => {
+    svc.openRequest.mockImplementation(async () => {
+      bookingSvc.getDetail.mockResolvedValue(booking({ cancellation: { reference: 'FC-0010', status: 'REQUESTED' } }))
+      throw httpError(409, 'There is already a cancellation in progress for this booking.')
+    })
+    const { user } = renderAt(BOOKING)
+    await user.click(await screen.findByRole('button', { name: 'Cancel this booking' }))
+    await user.type(within(screen.getByRole('dialog')).getByLabelText('Why is this being cancelled?'), 'Customer phoned to cancel')
+    await user.click(screen.getByRole('button', { name: 'Open cancellation' }))
+    expect(await screen.findByText(/is open:/)).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('already a cancellation in progress')
+  })
+})
+
+describe("the airline's name", () => {
+  const NAMED = { airlineName: 'Air Asia', airlineCode: 'AK', supplier: 'airasiaarms' }
+  const queue = (row: FlightCancellation) =>
+    svc.list.mockImplementation(async (p: Record<string, unknown>) => (p.status === 'REQUESTED' && p.limit !== 1 ? listOf([row]) : listOf([])))
+  const wide = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each(['card', 'table'])('%s: name and code with the supplier under it, or the supplier alone', async (form) => {
+    if (form === 'table') wide()
+    queue(cancellation(NAMED))
+    renderAt(QUEUE)
+    expect(await screen.findByText('Air Asia (AK)')).toBeInTheDocument()
+    expect(screen.getByText('airasiaarms')).toBeInTheDocument()
+    expect(screen.queryAllByRole('table')).toHaveLength(form === 'table' ? 1 : 0)
+    cleanup()
+    queue(cancellation({ supplier: 'airasiaarms' }))
+    renderAt(QUEUE)
+    expect(await screen.findByText(/airasiaarms/)).toBeInTheDocument()
+    expect(screen.queryByText(/Air Asia/)).not.toBeInTheDocument()
+  })
+
+  it('detail page', async () => {
+    svc.get.mockResolvedValue(cancellation(NAMED))
+    renderAt(`${QUEUE}/FC-0001`)
+    expect((await screen.findByText('Airline')).parentElement).toHaveTextContent('AirlineAir Asia (AK)airasiaarms')
+    cleanup()
+    svc.get.mockResolvedValue(cancellation({ supplier: 'airasiaarms' }))
+    renderAt(`${QUEUE}/FC-0001`)
+    expect((await screen.findByText('Supplier')).parentElement).toHaveTextContent('airasiaarms')
   })
 })

@@ -110,6 +110,12 @@ describe('refundPreview with pricing', () => {
     })
   })
 
+  it('never promises the promo discount back', () => {
+    const paid = payment({ currency: 'USD', amountCents: 38_000, creditAppliedCents: 10_000, promoDiscountCents: 2_000, promoCode: 'FLY20' })
+    const promo = { amountCents: 2_000, currency: 'USD', code: 'FLY20' }
+    expect(plain(paid, pricing({ promo, payment: { amountCents: 38_000, currency: 'USD' } })).total).toBe('USD 480.00')
+  })
+
   it('falls back to the payment for a historical booking', () => {
     const r = plain(payment(), pricing({ approved: null, historical: true }))
     expect(r.total).toBe('AUD 450.00')

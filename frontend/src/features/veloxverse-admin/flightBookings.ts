@@ -43,6 +43,11 @@ const REVIEW_REASONS: Record<string, { label: string; check: string }> = {
   cancelled_by_airline: { label: 'Cancelled by the airline', check: 'The airline cancelled this flight. Nothing is refunded automatically — decide the refund.' },
   refund_not_issued: { label: 'Refund still not issued', check: 'This booking is already Failed — handle the refund in Billing.' },
   refund_no_payment: { label: 'Failed with no payment found', check: 'This booking is already Failed — check Billing.' },
+  refund_dates_changed: {
+    label: 'Dates were changed — staff work out the refund',
+    check:
+      "Two payments may be involved: the ticket's and the date change's. On a Flexi fare Velox pays at most the “Flexi limit left” shown on the booking.",
+  },
 }
 
 /** `check` = what ops should look into; a reason this CRM doesn't know shows as sent. */
@@ -70,6 +75,9 @@ export function centsIn(cents: number | null | undefined, currency: string | nul
 export function moneyIn(m: FlightMoney | null | undefined): string {
   return m ? centsIn(m.amountCents, m.currency) : '—'
 }
+
+/** "Promo code FLY20" — the code is missing on some old payments. */
+export const promoLabel = (code: string | null | undefined) => (code ? `Promo code ${code}` : 'Promo code')
 
 /** List/card price: the customer's total with the airline fare under it; the airline fare alone for historical bookings. */
 export function listPrice(row: Pick<FlightBookingRow, 'fare' | 'pricing'>): { main: string; sub: string | null } {
@@ -135,9 +143,11 @@ export function refundPreview(payment: FlightPayment | null, pricing?: FlightPri
     return { kind: 'check', message: 'No payment was found for this booking, so no refund can be sent automatically. Check Billing.' }
   }
   const credit = payment.creditAppliedCents || 0
-  // The approved total is the whole booking price; `payment.amountCents` alone is only the part not paid by credit.
+  // The approved total is the booking price before any promo code; a discount was never paid, so it is never refunded.
+  // `payment.amountCents` is the part left after the promo code and credit.
   const approved = pricing && !pricing.historical ? pricing.approved : null
-  const total = approved ? moneyIn(approved) : centsIn(payment.amountCents + credit, payment.currency)
+  const discounted = !!pricing?.promo || (payment.promoDiscountCents ?? 0) > 0
+  const total = approved && !discounted ? moneyIn(approved) : centsIn(payment.amountCents + credit, payment.currency)
   if (!REFUNDABLE_PAYMENT_STATUSES.includes(payment.status)) {
     return {
       kind: 'check',

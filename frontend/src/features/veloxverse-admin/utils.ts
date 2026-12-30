@@ -8,11 +8,11 @@ import type { ActivityDirection, ActivityType, AdminBillingLineItem, KnownActivi
  */
 export function statusBadgeVariant(status: string): BadgeVariant {
   const s = status.toUpperCase()
-  if (['ACTIVE', 'COMPLETED', 'PUBLISHED', 'RESOLVED'].includes(s)) return 'success'
-  if (['PENDING', 'DRAFT', 'OPEN', 'CONFIRMED'].includes(s)) return 'warning'
+  if (['ACTIVE', 'COMPLETED', 'PUBLISHED', 'RESOLVED', 'SUCCEEDED'].includes(s)) return 'success'
+  if (['PENDING', 'DRAFT', 'OPEN', 'CONFIRMED', 'UNCONFIRMED', 'DUPLICATE'].includes(s)) return 'warning'
   // RECONCILING = a payment that needs a manual refund (see loungeUtils.paymentStatusLabel).
   if (['CANCELLED', 'FAILED', 'ARCHIVED', 'CLOSED', 'EXPIRED', 'REFUNDED', 'RECONCILING'].includes(s)) return 'danger'
-  if (['IN_PROGRESS', 'APPROVED', 'SUSPENDED'].includes(s)) return 'info'
+  if (['IN_PROGRESS', 'APPROVED', 'SUSPENDED', 'BOOKING_IN_PROGRESS', 'PAID'].includes(s)) return 'info'
   return 'neutral'
 }
 
@@ -42,6 +42,8 @@ export const ACTIVITY_TYPE_BADGE_CLASS: Record<KnownActivityType, string> = {
   LOUNGE: 'bg-violet-50 text-violet-700 ring-violet-200',
   BENEFIT: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   TRANSFER: 'bg-amber-50 text-amber-700 ring-amber-200',
+  FLIGHT: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
+  FLIGHT_CHANGE: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
   REFUND: 'bg-red-50 text-red-700 ring-red-200',
 }
 
@@ -53,7 +55,20 @@ export const ACTIVITY_TYPE_LABEL: Record<KnownActivityType, string> = {
   LOUNGE: 'LOUNGE',
   BENEFIT: 'BENEFIT',
   TRANSFER: 'PICK & DROP',
+  FLIGHT: 'FLIGHT',
+  FLIGHT_CHANGE: 'FLIGHT DATE CHANGE',
   REFUND: 'REFUND',
+}
+
+const ORDER_STAT_SERVICE: Record<string, string> = { ESIM: 'eSIM', BOOKING: 'Lounge & benefits', TRANSFER: 'Pick & Drop', FLIGHT: 'Flight' }
+
+/** An order-stats key is `<SERVICE>_<STATUS>`, e.g. FLIGHT_BOOKING_IN_PROGRESS → "Flight · booking in progress". */
+export function orderStatParts(key: string): { label: string; status: string } {
+  const cut = key.indexOf('_')
+  const service = ORDER_STAT_SERVICE[key.slice(0, cut)]
+  if (!service) return { label: key.replace(/_/g, ' '), status: key }
+  const status = key.slice(cut + 1)
+  return { label: `${service} · ${status.replace(/_/g, ' ').toLowerCase()}`, status }
 }
 
 function isKnownActivityType(type: string): type is KnownActivityType {

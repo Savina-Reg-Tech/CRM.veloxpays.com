@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import Modal from './Modal'
 import Button from './Button'
@@ -7,7 +8,7 @@ interface ConfirmDialogProps {
   onClose: () => void
   onConfirm: () => void
   title: string
-  message: string
+  message: ReactNode
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
@@ -51,7 +52,7 @@ export default function ConfirmDialog({
             <AlertTriangle size={18} className="text-red-500" />
           </div>
         )}
-        <p className="text-sm text-gray-600 pt-1">{message}</p>
+        <div className="min-w-0 flex-1 text-sm text-gray-600 pt-1">{message}</div>
       </div>
     </Modal>
   )

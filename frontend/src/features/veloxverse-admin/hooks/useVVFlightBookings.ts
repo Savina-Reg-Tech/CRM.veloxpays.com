@@ -35,6 +35,22 @@ export function useVVFlightBookings(params: FlightBookingListParams, options?: {
   })
 }
 
+/** One customer's flights, newest first (the latest 100). */
+export function useVVCustomerFlights(userId: string | undefined) {
+  const params: FlightBookingListParams = { userId, limit: 100 }
+  return useQuery({
+    queryKey: FLIGHT_KEYS.list(params),
+    queryFn: async () => {
+      const data = await vvFlightBookingService.list(params)
+      // An older VeloxVerse ignores `userId` and sends everyone's — never show another customer's.
+      return data.bookings.filter((b) => b.customer.userId === userId)
+    },
+    enabled: !!userId,
+    staleTime: 30_000,
+    retry: retryRead,
+  })
+}
+
 /** How many bookings are flagged for review (`summary.needsReview`) — the menu badge. */
 export function useFlightReviewBadge() {
   return useQuery({

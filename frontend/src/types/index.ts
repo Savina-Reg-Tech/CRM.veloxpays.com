@@ -35,7 +35,7 @@ export interface NavItem {
   path: string
   icon: LucideIcon
   /** A live count shown next to the label (hidden at 0). */
-  badge?: 'pickdropEmails' | 'flightReview' | 'flightCancellations'
+  badge?: 'pickdropEmails' | 'flightReview' | 'flightCancellations' | 'flightChanges'
   /** Sidebar group heading; a new heading is shown whenever this changes between items. */
   section?: string
 }
@@ -379,6 +379,7 @@ export type VeloxPurchaseCategory =
   | 'LOUNGE_VISIT'
   | 'CLUB_MEMBERSHIP'
   | 'FLIGHT_BOOKING'
+  | 'FLIGHT_CHANGE'
   | (string & {})
 
 export interface VeloxEsimPurchase {

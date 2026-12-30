@@ -23,6 +23,7 @@ import {
   relativeTime,
   reviewReasonInfo,
 } from '../flightBookings'
+import { cancellationStatusMeta, openCancellation } from '../flightCancellations'
 import { useVVFlightBookings } from '../hooks/useVVFlightBookings'
 import { formatVisitDate } from '../loungeUtils'
 import { isReversedRange, rangeFromSearch, rangeParams, writeRangeToSearch, type ReportRange } from '../reportRange'
@@ -45,6 +46,22 @@ function StatusChip({ status, row }: { status: string; row?: FlightBookingRow })
       {pay && (
         <Badge variant={pay.variant} className="whitespace-nowrap">
           {pay.label}
+        </Badge>
+      )}
+    </span>
+  )
+}
+
+/** The booking status, and under it the cancellation while one is open. */
+function Statuses({ row }: { row: FlightBookingRow }) {
+  const cancellation = openCancellation(row)
+  const meta = cancellation && cancellationStatusMeta(cancellation.status)
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <StatusChip status={row.status} row={row} />
+      {meta && (
+        <Badge variant={meta.variant} className="whitespace-nowrap">
+          {meta.label}
         </Badge>
       )}
     </span>
@@ -77,6 +94,21 @@ function RouteAndDates({ row }: { row: FlightBookingRow }) {
   )
 }
 
+/** The airline, and the references quoted to it and to TravelFusion. */
+function AirlineRefs({ row }: { row: FlightBookingRow }) {
+  const travellers = row.travellers.adults + row.travellers.children + row.travellers.infants
+  return (
+    <span className="block text-xs text-gray-500">
+      <span className="block text-sm text-gray-900">{row.airline || row.airlineCode || row.supplier || 'Unknown airline'}</span>
+      <span className="block whitespace-nowrap">PNR {row.pnr || '—'}</span>
+      <span className="block whitespace-nowrap">TF ref {row.tfBookingId || '—'}</span>
+      <span className="block whitespace-nowrap">
+        {travellers} passenger{travellers === 1 ? '' : 's'}
+      </span>
+    </span>
+  )
+}
+
 /** Reason and age are only current while the booking is flagged. */
 function FlaggedAt({ row }: { row: FlightBookingRow }) {
   if (!row.needsReview || !row.reviewFlaggedAt) return <span className="text-gray-300">—</span>
@@ -101,7 +133,7 @@ function BookingCard({ row, from }: { row: FlightBookingRow; from: string }) {
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <span className="min-w-0 break-all font-mono text-xs font-semibold text-indigo-600">{row.orderNo}</span>
-          <StatusChip status={row.status} row={row} />
+          <Statuses row={row} />
         </div>
         <div className="min-w-0">
           <p className="break-words text-sm font-semibold text-gray-900">{row.customer.name || row.customer.email || 'Unknown customer'}</p>
@@ -116,6 +148,7 @@ function BookingCard({ row, from }: { row: FlightBookingRow; from: string }) {
             {listPrice(row).sub && <span className="block text-xs text-gray-500">{listPrice(row).sub}</span>}
           </span>
         </div>
+        <AirlineRefs row={row} />
         {reason && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs">
             <span className="min-w-0 break-words font-medium text-amber-800">{reason}</span>
@@ -214,6 +247,7 @@ export default function VVFlightBookingsPage() {
       ),
     },
     { key: 'route', header: 'Route and dates', render: (r: FlightBookingRow) => <RouteAndDates row={r} /> },
+    { key: 'airline', header: 'Airline and references', render: (r: FlightBookingRow) => <AirlineRefs row={r} /> },
     {
       key: 'fare',
       header: 'Price',
@@ -224,7 +258,7 @@ export default function VVFlightBookingsPage() {
         </span>
       ),
     },
-    { key: 'status', header: 'Status', render: (r: FlightBookingRow) => <StatusChip status={r.status} row={r} /> },
+    { key: 'status', header: 'Status', render: (r: FlightBookingRow) => <Statuses row={r} /> },
     {
       key: 'reason',
       header: 'Review reason',

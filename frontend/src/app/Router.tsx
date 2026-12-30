@@ -28,6 +28,8 @@ import BlockedDomainsPage from '@/features/forms/pages/BlockedDomainsPage'
 import PublicFormPage from '@/features/forms/pages/PublicFormPage'
 // VeloxVerse Admin
 import VVAnalyticsPage from '@/features/veloxverse-admin/pages/VVAnalyticsPage'
+import VVEsimDevicesPage from '@/features/veloxverse-admin/pages/VVEsimDevicesPage'
+import VVNotificationsPage from '@/features/veloxverse-admin/pages/VVNotificationsPage'
 import VVEsimListPage from '@/features/veloxverse-admin/pages/VVEsimListPage'
 import VVEsimDetailPage from '@/features/veloxverse-admin/pages/VVEsimDetailPage'
 import VVLoungePage from '@/features/veloxverse-admin/pages/VVLoungePage'
@@ -37,6 +39,8 @@ import VVFlightBookingsPage from '@/features/veloxverse-admin/pages/VVFlightBook
 import VVFlightBookingDetailPage from '@/features/veloxverse-admin/pages/VVFlightBookingDetailPage'
 import VVFlightCancellationsPage from '@/features/veloxverse-admin/pages/VVFlightCancellationsPage'
 import VVFlightCancellationDetailPage from '@/features/veloxverse-admin/pages/VVFlightCancellationDetailPage'
+import VVFlightChangesPage from '@/features/veloxverse-admin/pages/VVFlightChangesPage'
+import VVFlightChangeDetailPage from '@/features/veloxverse-admin/pages/VVFlightChangeDetailPage'
 import VVPromoCodesPage from '@/features/veloxverse-admin/pages/VVPromoCodesPage'
 import VVPromoCodeDetailPage from '@/features/veloxverse-admin/pages/VVPromoCodeDetailPage'
 import VVReferEarnPage from '@/features/veloxverse-admin/pages/VVReferEarnPage'
@@ -129,6 +133,8 @@ export const appRoutes: RouteObject[] = [
               { path: '/dashboard/veloxverse/analytics',              element: <VVAnalyticsPage /> },
               { path: '/dashboard/veloxverse/esim-orders',            element: <VVEsimListPage /> },
               { path: '/dashboard/veloxverse/esim-orders/:orderNo',   element: <VVEsimDetailPage /> },
+              { path: '/dashboard/veloxverse/esim-devices',           element: <VVEsimDevicesPage /> },
+              { path: '/dashboard/veloxverse/notifications',          element: <VVNotificationsPage /> },
               { path: '/dashboard/veloxverse/lounge',                 element: <VVLoungePage /> },
               { path: '/dashboard/veloxverse/lounge-bookings/:visitId', element: <VVLoungeBookingDetailPage /> },
               { path: '/dashboard/veloxverse/transfers',              element: <VVTransfersPage /> },
@@ -136,6 +142,8 @@ export const appRoutes: RouteObject[] = [
               { path: '/dashboard/veloxverse/flight-bookings/:orderNo', element: <VVFlightBookingDetailPage /> },
               { path: '/dashboard/veloxverse/flight-cancellations',          element: <VVFlightCancellationsPage /> },
               { path: '/dashboard/veloxverse/flight-cancellations/:reference', element: <VVFlightCancellationDetailPage /> },
+              { path: '/dashboard/veloxverse/flight-changes',          element: <VVFlightChangesPage /> },
+              { path: '/dashboard/veloxverse/flight-changes/:reference', element: <VVFlightChangeDetailPage /> },
               // ── Pick & Drop customer emails (ViaTovia inbox → VeloxVerse emails) ──
               { path: '/dashboard/veloxverse/pickdrop/emails',            element: <VVPickdropEmailsPage tab="review" /> },
               { path: '/dashboard/veloxverse/pickdrop/emails/unmatched',  element: <VVPickdropEmailsPage tab="unmatched" /> },

@@ -13,6 +13,9 @@ import {
   EMPTY_OUTCOME_FORM,
   NOTE_MAX,
   NOTE_MIN,
+  PROMO_REFUND_NOTE,
+  amountRows,
+  feeNote,
   flightCancellationPath,
   outcomeBody,
   outcomeFormErrors,
@@ -27,10 +30,10 @@ import { Field, inputClass } from './ResolveFlightDialog'
 
 type ErrorInfo = ReturnType<typeof auditError>
 
-const refMessage = (info: ErrorInfo) => (info.requestId ? `${info.message} (Ref: ${info.requestId})` : info.message)
+export const refMessage = (info: ErrorInfo) => (info.requestId ? `${info.message} (Ref: ${info.requestId})` : info.message)
 
 /** No answer or a server error: it may or may not have been saved. */
-function unsavedMessage(info: ErrorInfo): string {
+export function unsavedMessage(info: ErrorInfo): string {
   const what = info.status ? refMessage(info) : 'No response from the server.'
   return `${what.replace(/\.?$/, '.')} We couldn't confirm whether this was saved — check the status before trying again.`
 }
@@ -263,16 +266,10 @@ function AmountsBlock({ title, amounts }: { title: string; amounts: Cancellation
     <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</p>
       <dl className="mt-1 space-y-0.5 text-sm">
-        {(
-          [
-            ['Paid', amounts.paidCents],
-            ['Refund', amounts.refundCents],
-            ['Fee kept by the airline', amounts.feeCents],
-          ] as const
-        ).map(([label, cents]) => (
+        {amountRows(amounts).map(([label, amount]) => (
           <div key={label} className="flex items-baseline justify-between gap-3">
             <dt className="text-gray-500">{label}</dt>
-            <dd className="font-semibold text-gray-900">{centsIn(cents, amounts.currency)}</dd>
+            <dd className="font-semibold text-gray-900">{amount}</dd>
           </div>
         ))}
       </dl>
@@ -379,8 +376,10 @@ export function CancelThroughApiDialog({ booking, quote: initial, onClose }: { b
           {quote.customer && <AmountsBlock title="Customer's payment" amounts={quote.customer} />}
         </div>
         <p className="text-xs text-gray-500">
-          The fee is the airline&apos;s own — Velox adds none. The customer&apos;s refund is worked out and started by VeloxVerse once the airline confirms.
+          {feeNote(quote.customer)}{' '}
+          The customer&apos;s refund is worked out and started by VeloxVerse once the airline confirms.
         </p>
+        {booking.pricing?.promo && <p className="text-xs text-gray-500">{PROMO_REFUND_NOTE}</p>}
         {failure && (
           <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">
             {failure}

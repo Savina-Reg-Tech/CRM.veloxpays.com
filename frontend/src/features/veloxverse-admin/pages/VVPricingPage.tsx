@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Plus,
@@ -10,11 +10,13 @@ import {
   Trash2,
   Pencil,
   Send,
+  Calculator,
 } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Badge from '@/components/ui/Badge'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import Modal from '@/components/ui/Modal'
 import Switch from '@/components/ui/Switch'
 import Skeleton from '@/components/ui/Skeleton'
@@ -31,8 +33,37 @@ import {
   useVVDuplicateRule,
   useVVDeleteRule,
 } from '../hooks/useVVPricing'
+import { FlightFlexiFields } from '../components/pricing/FlightFlexiFields'
+import { FlightMarginFields, FlightRefundFields } from '../components/pricing/FlightRuleFields'
+import { FlightCardsFields } from '../components/pricing/FlightCardsFields'
+import FlightPreviewDialog from '../components/pricing/FlightPreviewDialog'
+import {
+  cardsConfigFrom,
+  cardsConfigOf,
+  cardsFormErrors,
+  cardsFormFrom,
+  cardsSummary,
+  generalCardsRule,
+  publishWarning,
+  type CardsForm,
+} from '../flightCards'
+import { flexiConfigFrom, flexiConfigOf, flexiFormErrors, flexiFormFrom, flexiSummary } from '../flightFlexi'
+import {
+  DEFAULT_REFUND_OPTION,
+  FLIGHT_RULE_LABELS,
+  FLIGHT_RULE_TYPES,
+  flightRuleSummary,
+  groupFlightRules,
+  isFlightRuleType,
+  isOldFlightRule,
+  marginConfigFrom,
+  marginFormErrors,
+  marginFormFrom,
+  serverMessage,
+} from '../flightMargin'
 import { formatDateTime, statusBadgeVariant } from '../utils'
 import type {
+  FlightRefundOption,
   PricingRule,
   VVRuleStatus,
   VVRuleType,
@@ -84,6 +115,11 @@ const SERVICE_LABELS: Record<VVServiceType, string> = {
 
 const RULE_TYPES: VVRuleType[] = ['PROFIT_MARGIN', 'SURGE_PRICING', 'REFUND_PROTECTION']
 
+/** Flights have their own rule types; the server refuses any other mix. */
+const ruleTypesFor = (service: VVServiceType): VVRuleType[] => (service === 'FLIGHT' ? FLIGHT_RULE_TYPES : RULE_TYPES)
+
+const ruleTypeLabel = (type: VVRuleType) => (isFlightRuleType(type) ? FLIGHT_RULE_LABELS[type] : type.replace(/_/g, ' '))
+
 const STATUS_TABS: Array<{ value: string; label: string }> = [
   { value: 'ALL', label: 'All' },
   { value: 'PUBLISHED', label: 'Published' },
@@ -113,6 +149,9 @@ function fmtDate(d?: string): string {
 }
 
 function configSummary(rule: PricingRule): string {
+  if (rule.ruleType === 'FLIGHT_CARDS') return cardsSummary(cardsConfigOf(rule))
+  if (rule.ruleType === 'FLIGHT_FLEXI') return flexiSummary(flexiConfigOf(rule))
+  if (isFlightRuleType(rule.ruleType)) return flightRuleSummary(rule)
   const c = rule.config
   if (rule.ruleType === 'PROFIT_MARGIN') return `Margin: ${Number(c.percent ?? 0)}%`
   if (rule.ruleType === 'REFUND_PROTECTION')
@@ -134,14 +173,14 @@ function toDateInput(iso?: string | null): string {
 
 // ───────────────────────────── Rule form (create/edit) ─────────────────────────────
 
-function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose: () => void }) {
+function RuleForm({ existing, service, onClose }: { existing: PricingRule | null; service?: VVServiceType; onClose: () => void }) {
   const isEdit = Boolean(existing)
   const { showToast } = useToast()
   const create = useVVCreateRule()
   const update = useVVUpdateRule()
 
-  const [serviceType, setServiceType] = useState<VVServiceType>(existing?.serviceType ?? 'LOUNGE')
-  const [ruleType, setRuleType] = useState<VVRuleType>(existing?.ruleType ?? 'PROFIT_MARGIN')
+  const [serviceType, setServiceType] = useState<VVServiceType>(existing?.serviceType ?? service ?? 'LOUNGE')
+  const [ruleType, setRuleType] = useState<VVRuleType>(existing?.ruleType ?? ruleTypesFor(serviceType)[0])
   const [currency, setCurrency] = useState(existing?.currency ?? 'USD')
   const [priority, setPriority] = useState(String(existing?.priority ?? 0))
   const [effectiveFrom, setEffectiveFrom] = useState(toDateInput(existing?.effectiveFrom))
@@ -164,7 +203,37 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
   const [thresholdHours, setThresholdHours] = useState(String(initialCfg.thresholdHours ?? 48))
   const [surchargePercent, setSurchargePercent] = useState(String(initialCfg.surchargePercent ?? 15))
 
-  const buildConfig = (): Record<string, unknown> => {
+  // Flight rules (always AUD)
+  const uid = useId()
+  const isFlightRule = isFlightRuleType(ruleType)
+  const [margin, setMargin] = useState(() => marginFormFrom(existing?.ruleType === 'FLIGHT_MARGIN' ? initialCfg : {}))
+  const [flexi, setFlexi] = useState(() => flexiFormFrom(existing?.ruleType === 'FLIGHT_FLEXI' ? initialCfg : {}))
+  const [showErrors, setShowErrors] = useState(false)
+  const [refundOption, setRefundOption] = useState((initialCfg.option as FlightRefundOption) ?? DEFAULT_REFUND_OPTION)
+
+  // Fare cards start from the all-airlines rule's; until staff change something the form follows what is loaded.
+  const isCardsRule = ruleType === 'FLIGHT_CARDS'
+  const allRules = useVVPricingRules(undefined, isCardsRule)
+  const generalRule = generalCardsRule(allRules.data, existing?.id)
+  const cardsLoading = isCardsRule && !initialCfg.cards && allRules.isLoading
+  const [editedCards, setEditedCards] = useState<CardsForm | null>(null)
+  const cardsForm =
+    editedCards ?? cardsFormFrom(existing && isCardsRule ? cardsConfigOf(existing) : null, generalRule && cardsConfigOf(generalRule))
+
+  // An existing rule keeps its own type, even one that could no longer be created.
+  const ruleTypes = isEdit ? [ruleType] : ruleTypesFor(serviceType)
+  const changeService = (next: VVServiceType) => {
+    setServiceType(next)
+    const allowed = ruleTypesFor(next)
+    if (!allowed.includes(ruleType)) setRuleType(allowed[0])
+  }
+
+  /** null while a flight form is not valid. */
+  const buildConfig = (): Record<string, unknown> | null => {
+    if (ruleType === 'FLIGHT_MARGIN') return marginConfigFrom(margin, initialCfg) as Record<string, unknown> | null
+    if (ruleType === 'FLIGHT_FLEXI') return flexiConfigFrom(flexi, initialCfg) as Record<string, unknown> | null
+    if (ruleType === 'FLIGHT_CARDS') return cardsConfigFrom(cardsForm, initialCfg) as Record<string, unknown> | null
+    if (ruleType === 'FLIGHT_REFUND_POLICY') return { ...initialCfg, option: refundOption }
     if (ruleType === 'PROFIT_MARGIN') return { percent: Number(percent) }
     if (ruleType === 'REFUND_PROTECTION')
       return { feeCents: Math.round(Number(feeDollars) * 100), feeLabel, standardLabel }
@@ -176,9 +245,17 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
 
   const pending = create.isPending || update.isPending
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    const formEl = e.currentTarget
     const config = buildConfig()
+    if (!config) {
+      setShowErrors(true)
+      // Once the messages are drawn; the form is long, so take staff to the first one.
+      requestAnimationFrame(() => formEl.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      showToast({ type: 'error', title: 'Check the highlighted fields' })
+      return
+    }
     const dates = {
       effectiveFrom: effectiveFrom ? new Date(effectiveFrom).toISOString() : null,
       effectiveTo: effectiveTo ? new Date(effectiveTo).toISOString() : null,
@@ -188,7 +265,7 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
       if (isEdit && existing) {
         const payload: RulePayload = {
           config,
-          currency,
+          currency: isFlightRule ? 'AUD' : currency,
           priority: Number(priority),
           isActive,
           ...dates,
@@ -204,7 +281,7 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
           serviceType,
           ruleType,
           config,
-          currency,
+          currency: isFlightRule ? 'AUD' : currency,
           priority: Number(priority),
           isActive,
           ...dates,
@@ -218,7 +295,7 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
       showToast({
         type: 'error',
         title: 'Error',
-        message: err instanceof Error ? err.message : 'Failed to save pricing rule',
+        message: serverMessage(err, 'Failed to save pricing rule'),
       })
     }
   }
@@ -227,11 +304,12 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
     <form onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="space-y-1.5">
-          <label className={labelClass}>Service Type</label>
+          <label htmlFor={`${uid}-service`} className={labelClass}>Service Type</label>
           <select
+            id={`${uid}-service`}
             className={selectClass}
             value={serviceType}
-            onChange={(e) => setServiceType(e.target.value as VVServiceType)}
+            onChange={(e) => changeService(e.target.value as VVServiceType)}
             disabled={isEdit}
           >
             {SERVICE_TYPES.map((s) => (
@@ -242,32 +320,73 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
           </select>
         </div>
         <div className="space-y-1.5">
-          <label className={labelClass}>Rule Type</label>
+          <label htmlFor={`${uid}-rule`} className={labelClass}>Rule Type</label>
           <select
+            id={`${uid}-rule`}
             className={selectClass}
             value={ruleType}
             onChange={(e) => setRuleType(e.target.value as VVRuleType)}
             disabled={isEdit}
           >
-            {RULE_TYPES.map((r) => (
+            {ruleTypes.map((r) => (
               <option key={r} value={r}>
-                {r.replace(/_/g, ' ')}
+                {ruleTypeLabel(r)}
               </option>
             ))}
           </select>
         </div>
         <div className="space-y-1.5">
-          <label className={labelClass}>Currency</label>
-          <Input
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-            maxLength={3}
-          />
+          {isFlightRule ? (
+            <>
+              <p className={labelClass}>Currency</p>
+              <p className="py-2.5 text-sm text-gray-900">AUD</p>
+            </>
+          ) : (
+            <>
+              <label htmlFor={`${uid}-currency`} className={labelClass}>Currency</label>
+              <Input
+                id={`${uid}-currency`}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                maxLength={3}
+              />
+            </>
+          )}
         </div>
       </div>
 
       {/* Dynamic config */}
       <div className="space-y-4 rounded-lg bg-gray-50 p-4">
+        {ruleType === 'FLIGHT_MARGIN' && (
+          <FlightMarginFields
+            form={margin}
+            errors={showErrors ? marginFormErrors(margin) : {}}
+            onChange={(patch) => setMargin((m) => ({ ...m, ...patch }))}
+          />
+        )}
+
+        {ruleType === 'FLIGHT_FLEXI' && (
+          <FlightFlexiFields
+            form={flexi}
+            errors={showErrors ? flexiFormErrors(flexi) : {}}
+            onChange={(patch) => setFlexi((f) => ({ ...f, ...patch }))}
+          />
+        )}
+
+        {isCardsRule &&
+          (cardsLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (
+            <FlightCardsFields
+              form={cardsForm}
+              errors={showErrors ? cardsFormErrors(cardsForm) : { cards: {} }}
+              general={generalRule && (generalRule.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT')}
+              onChange={(patch) => setEditedCards((f) => ({ ...(f ?? cardsForm), ...patch }))}
+            />
+          ))}
+
+        {ruleType === 'FLIGHT_REFUND_POLICY' && <FlightRefundFields option={refundOption} onChange={setRefundOption} />}
+
         {ruleType === 'PROFIT_MARGIN' && (
           <div className="space-y-1.5">
             <label className={labelClass}>Margin %</label>
@@ -381,7 +500,7 @@ function RuleForm({ existing, onClose }: { existing: PricingRule | null; onClose
         <Button type="button" variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" loading={pending} disabled={cardsLoading}>
           {isEdit ? 'Save changes' : 'Save as draft'}
         </Button>
       </div>
@@ -424,23 +543,117 @@ function AuditDialog({ ruleId, onClose }: { ruleId: string; onClose: () => void 
   )
 }
 
+// ───────────────────────────── Confirm publish / archive / delete ─────────────────────────────
+
+type RuleAction = 'publish' | 'archive' | 'delete'
+
+const ACTIONS: Record<RuleAction, { title: string; confirmLabel: string; done: string; failed: string }> = {
+  publish: { title: 'Publish this rule?', confirmLabel: 'Publish rule', done: 'Rule published', failed: 'Failed to publish rule' },
+  archive: { title: 'Archive this rule?', confirmLabel: 'Archive rule', done: 'Rule archived', failed: 'Failed to archive rule' },
+  delete: { title: 'Delete this draft rule?', confirmLabel: 'Delete rule', done: 'Rule deleted', failed: 'Failed to delete rule' },
+}
+
+const ruleTitle = (rule: PricingRule) => `${SERVICE_LABELS[rule.serviceType] ?? rule.serviceType} · ${ruleTypeLabel(rule.ruleType)}`
+const effectiveText = (rule: PricingRule) => `Effective: ${fmtDate(rule.effectiveFrom)} → ${fmtDate(rule.effectiveTo)}`
+
+/** Says which rule it is, does the action once, and stays open with the server's message when it is refused. */
+function RuleActionDialog({ action, rule, onClose }: { action: RuleAction; rule: PricingRule; onClose: () => void }) {
+  const { showToast } = useToast()
+  const reasonId = useId()
+  const [reason, setReason] = useState('')
+  const publish = useVVPublishRule()
+  const archive = useVVArchiveRule()
+  const remove = useVVDeleteRule()
+  // A second click can land before the button is drawn as disabled.
+  const sending = useRef(false)
+  const busy = publish.isPending || archive.isPending || remove.isPending
+  const text = ACTIONS[action]
+  const extra = action === 'publish' ? publishWarning(rule) : null
+
+  const confirm = async () => {
+    if (sending.current) return
+    sending.current = true
+    try {
+      if (action === 'publish') await publish.mutateAsync(rule.id)
+      else if (action === 'archive') await archive.mutateAsync(rule.id)
+      else await remove.mutateAsync({ id: rule.id, changeReason: reason.trim() || 'Deleted draft rule' })
+      showToast({ type: 'success', title: text.done })
+      onClose()
+    } catch (err) {
+      showToast({ type: 'error', title: 'Error', message: serverMessage(err, text.failed) })
+    } finally {
+      sending.current = false
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      open
+      onClose={() => {
+        if (!busy) onClose()
+      }}
+      onConfirm={() => void confirm()}
+      title={text.title}
+      confirmLabel={text.confirmLabel}
+      danger={action === 'delete'}
+      loading={busy}
+      message={
+        <div className="space-y-3">
+          <div className="space-y-1 break-words">
+            <p className="font-semibold text-gray-900">{ruleTitle(rule)}</p>
+            <p className="text-gray-900">{configSummary(rule)}</p>
+            <p className="text-xs text-gray-500">{effectiveText(rule)}</p>
+          </div>
+          {action === 'publish' && <p>This applies to new prices straight away. Existing bookings don&apos;t change.</p>}
+          {extra && <p>{extra}</p>}
+          {action === 'archive' && <p>It will no longer be applied.</p>}
+          {action === 'delete' && (
+            <>
+              <p>This cannot be undone.</p>
+              <div>
+                <label htmlFor={reasonId} className={labelClass}>
+                  Reason for deletion (optional)
+                </label>
+                <Input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+              </div>
+            </>
+          )}
+        </div>
+      }
+    />
+  )
+}
+
 // ───────────────────────────── Page ─────────────────────────────
 
 export default function VVPricingPage() {
   const { showToast } = useToast()
-  const [tab, setTab] = useState('ALL')
-  const statusFilter = tab === 'ALL' ? undefined : tab
-  const { data: rules, isLoading } = useVVPricingRules(statusFilter)
+  const [params, setParams] = useSearchParams()
+  const tab = STATUS_TABS.find((t) => t.value === params.get('status'))?.value ?? 'ALL'
+  const service = SERVICE_TYPES.find((s) => s === params.get('service'))
+  const setFilter = (key: 'service' | 'status', value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+
+  const { data: allRules, isLoading, isError, error, refetch } = useVVPricingRules(tab === 'ALL' ? undefined : tab)
+  const rules = (allRules ?? []).filter((r) => !service || r.serviceType === service)
   const { data: audit } = useVVGlobalAudit()
 
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<PricingRule | null>(null)
   const [historyFor, setHistoryFor] = useState<string | null>(null)
 
-  const publish = useVVPublishRule()
-  const archive = useVVArchiveRule()
+  const [confirming, setConfirming] = useState<{ action: RuleAction; rule: PricingRule } | null>(null)
+  const [previewing, setPreviewing] = useState<PricingRule | null>(null)
+
   const duplicate = useVVDuplicateRule()
-  const remove = useVVDeleteRule()
 
   const openCreate = () => {
     setEditing(null)
@@ -451,33 +664,6 @@ export default function VVPricingPage() {
     setShowForm(true)
   }
 
-  const handlePublish = async (id: string) => {
-    try {
-      await publish.mutateAsync(id)
-      showToast({ type: 'success', title: 'Rule published' })
-    } catch (err) {
-      showToast({
-        type: 'error',
-        title: 'Error',
-        message: err instanceof Error ? err.message : 'Failed to publish rule',
-      })
-    }
-  }
-
-  const handleArchive = async (id: string) => {
-    if (!confirm('Archive this rule? It will no longer be applied.')) return
-    try {
-      await archive.mutateAsync(id)
-      showToast({ type: 'success', title: 'Rule archived' })
-    } catch (err) {
-      showToast({
-        type: 'error',
-        title: 'Error',
-        message: err instanceof Error ? err.message : 'Failed to archive rule',
-      })
-    }
-  }
-
   const handleDuplicate = async (id: string) => {
     try {
       await duplicate.mutateAsync(id)
@@ -486,25 +672,77 @@ export default function VVPricingPage() {
       showToast({
         type: 'error',
         title: 'Error',
-        message: err instanceof Error ? err.message : 'Failed to duplicate rule',
+        message: serverMessage(err, 'Failed to duplicate rule'),
       })
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this draft rule? This cannot be undone.')) return
-    const reason = window.prompt('Reason for deletion (audit note):', '')
-    if (reason === null) return
-    try {
-      await remove.mutateAsync({ id, changeReason: reason.trim() || 'Deleted draft rule' })
-      showToast({ type: 'success', title: 'Rule deleted' })
-    } catch (err) {
-      showToast({
-        type: 'error',
-        title: 'Error',
-        message: err instanceof Error ? err.message : 'Failed to delete rule',
-      })
-    }
+  const renderRule = (rule: PricingRule) => {
+    const old = isOldFlightRule(rule)
+    return (
+      <Card key={rule.id} className="space-y-3" padding="md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-gray-900">
+              {ruleTitle(rule)}
+            </span>
+            <Badge variant={statusBadgeVariant(rule.status)}>{statusLabel(rule.status)}</Badge>
+            {old && <Badge variant="neutral">Not used</Badge>}
+            {rule.priority > 0 && <Badge variant="neutral">Priority {rule.priority}</Badge>}
+            {!rule.isActive && <Badge variant="danger">Inactive</Badge>}
+          </div>
+          <span className="text-xs text-gray-500">{rule.currency}</span>
+        </div>
+
+        <div className="break-words text-sm text-gray-900">{configSummary(rule)}</div>
+        {old && <p className="text-sm text-gray-500">Old rule. Flights use the Flight margin rules instead.</p>}
+        <p className="text-xs text-gray-500">
+          {effectiveText(rule)}
+        </p>
+        {(rule.updatedByEmail || rule.createdByEmail) && (
+          <p className="break-words text-xs text-gray-500">
+            Last updated by {rule.updatedByEmail ?? rule.createdByEmail} ·{' '}
+            {fmtDate(rule.updatedAt)}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          {!old && rule.status !== 'ARCHIVED' && (
+            <Button size="sm" variant="outline" onClick={() => openEdit(rule)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
+          )}
+          {isFlightRuleType(rule.ruleType) && rule.ruleType !== 'FLIGHT_REFUND_POLICY' && rule.status !== 'ARCHIVED' && (
+            <Button size="sm" variant="outline" onClick={() => setPreviewing(rule)}>
+              <Calculator className="h-3.5 w-3.5" /> Preview
+            </Button>
+          )}
+          {!old && rule.status === 'DRAFT' && (
+            <Button size="sm" onClick={() => setConfirming({ action: 'publish', rule })}>
+              <Send className="h-3.5 w-3.5" /> Publish
+            </Button>
+          )}
+          {rule.status === 'PUBLISHED' && (
+            <Button size="sm" variant="outline" onClick={() => setConfirming({ action: 'archive', rule })}>
+              <Archive className="h-3.5 w-3.5" /> Archive
+            </Button>
+          )}
+          {!old && (
+            <Button size="sm" variant="outline" onClick={() => handleDuplicate(rule.id)} loading={duplicate.isPending}>
+              <Copy className="h-3.5 w-3.5" /> Duplicate
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => setHistoryFor(rule.id)}>
+            <History className="h-3.5 w-3.5" /> History
+          </Button>
+          {rule.status === 'DRAFT' && (
+            <Button size="sm" variant="ghost" onClick={() => setConfirming({ action: 'delete', rule })}>
+              <Trash2 className="h-3.5 w-3.5 text-red-600" /> Delete
+            </Button>
+          )}
+        </div>
+      </Card>
+    )
   }
 
   return (
@@ -529,15 +767,35 @@ export default function VVPricingPage() {
         </Button>
       </div>
 
-      <Tabs defaultValue="ALL" value={tab} onChange={setTab}>
-        <TabsList className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          {STATUS_TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="shrink-0 whitespace-nowrap px-3 sm:px-4">
-              {t.label}
-            </TabsTrigger>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <Tabs
+          defaultValue="ALL"
+          value={tab}
+          onChange={(v) => setFilter('status', v === 'ALL' ? '' : v)}
+          className="min-w-0 flex-1"
+        >
+          <TabsList className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            {STATUS_TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className="shrink-0 whitespace-nowrap px-3 sm:px-4">
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <select
+          aria-label="Service"
+          value={service ?? ''}
+          onChange={(e) => setFilter('service', e.target.value)}
+          className={`${selectClass} sm:w-72 sm:shrink-0`}
+        >
+          <option value="">All services</option>
+          {SERVICE_TYPES.map((s) => (
+            <option key={s} value={s}>
+              {SERVICE_LABELS[s]}
+            </option>
           ))}
-        </TabsList>
-      </Tabs>
+        </select>
+      </div>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -545,82 +803,35 @@ export default function VVPricingPage() {
             <Skeleton key={i} className="h-28 w-full" />
           ))}
         </div>
-      ) : !rules || rules.length === 0 ? (
+      ) : isError && !allRules ? (
+        <Card className="flex flex-col items-center gap-3 p-10 text-center">
+          <p role="alert" className="text-sm text-red-600">
+            {serverMessage(error, 'Could not load pricing rules.')}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </Card>
+      ) : rules.length === 0 && service ? (
+        <Card className="flex flex-col items-center gap-3 p-10 text-center text-sm text-gray-500">
+          <p>No rules for this service.</p>
+          <Button variant="outline" size="sm" onClick={() => setFilter('service', '')}>
+            Clear filter
+          </Button>
+        </Card>
+      ) : rules.length === 0 ? (
         <Card className="p-10 text-center text-sm text-gray-500">No pricing rules found.</Card>
-      ) : (
-        <div className="space-y-3">
-          {rules.map((rule) => (
-            <Card key={rule.id} className="space-y-3" padding="md">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-gray-900">
-                    {SERVICE_LABELS[rule.serviceType] ?? rule.serviceType} ·{' '}
-                    {rule.ruleType.replace(/_/g, ' ')}
-                  </span>
-                  <Badge variant={statusBadgeVariant(rule.status)}>{statusLabel(rule.status)}</Badge>
-                  {rule.priority > 0 && <Badge variant="neutral">Priority {rule.priority}</Badge>}
-                  {!rule.isActive && <Badge variant="danger">Inactive</Badge>}
-                </div>
-                <span className="text-xs text-gray-500">{rule.currency}</span>
-              </div>
-
-              <div className="text-sm text-gray-900">{configSummary(rule)}</div>
-              <p className="text-xs text-gray-500">
-                Effective: {fmtDate(rule.effectiveFrom)} → {fmtDate(rule.effectiveTo)}
-              </p>
-              {(rule.updatedByEmail || rule.createdByEmail) && (
-                <p className="break-words text-xs text-gray-500">
-                  Last updated by {rule.updatedByEmail ?? rule.createdByEmail} ·{' '}
-                  {fmtDate(rule.updatedAt)}
-                </p>
-              )}
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                {rule.status !== 'ARCHIVED' && (
-                  <Button size="sm" variant="outline" onClick={() => openEdit(rule)}>
-                    <Pencil className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                )}
-                {rule.status === 'DRAFT' && (
-                  <Button size="sm" onClick={() => handlePublish(rule.id)} loading={publish.isPending}>
-                    <Send className="h-3.5 w-3.5" /> Publish
-                  </Button>
-                )}
-                {rule.status === 'PUBLISHED' && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleArchive(rule.id)}
-                    loading={archive.isPending}
-                  >
-                    <Archive className="h-3.5 w-3.5" /> Archive
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleDuplicate(rule.id)}
-                  loading={duplicate.isPending}
-                >
-                  <Copy className="h-3.5 w-3.5" /> Duplicate
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setHistoryFor(rule.id)}>
-                  <History className="h-3.5 w-3.5" /> History
-                </Button>
-                {rule.status === 'DRAFT' && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleDelete(rule.id)}
-                    loading={remove.isPending}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-red-600" /> Delete
-                  </Button>
-                )}
-              </div>
-            </Card>
+      ) : service === 'FLIGHT' ? (
+        <div className="space-y-6">
+          {groupFlightRules(rules).map((g) => (
+            <section key={g.title} aria-label={g.title} className="space-y-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">{g.title}</h2>
+              {g.rules.map(renderRule)}
+            </section>
           ))}
         </div>
+      ) : (
+        <div className="space-y-3">{rules.map(renderRule)}</div>
       )}
 
       {/* Global audit trail */}
@@ -654,8 +865,12 @@ export default function VVPricingPage() {
         }
         size="xl"
       >
-        {showForm && <RuleForm existing={editing} onClose={() => setShowForm(false)} />}
+        {showForm && <RuleForm existing={editing} service={service} onClose={() => setShowForm(false)} />}
       </Modal>
+
+      {confirming && <RuleActionDialog {...confirming} onClose={() => setConfirming(null)} />}
+
+      {previewing && <FlightPreviewDialog rule={previewing} onClose={() => setPreviewing(null)} />}
 
       {historyFor && <AuditDialog ruleId={historyFor} onClose={() => setHistoryFor(null)} />}
     </div>

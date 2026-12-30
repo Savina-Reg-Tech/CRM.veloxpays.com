@@ -4,6 +4,9 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
+  Car,
+  Crown,
+  Plane,
   ShoppingBag,
   Globe,
   Info,
@@ -29,6 +32,7 @@ import {
   formatNativeSpend,
   timeAgo,
   getInitials,
+  orderStatParts,
   statusBadgeVariant,
   ANALYTICS_CURRENCIES,
   ANALYTICS_CURRENCY_NAMES,
@@ -77,6 +81,11 @@ function StatCard({
 /* ───────────────────── Order Status Bars ───────────────────── */
 const STATUS_COLORS: Record<string, string> = {
   COMPLETED: 'bg-emerald-500',
+  SUCCEEDED: 'bg-emerald-500',
+  APPROVED: 'bg-blue-500',
+  BOOKING_IN_PROGRESS: 'bg-indigo-400',
+  UNCONFIRMED: 'bg-amber-500',
+  PENDING_CONFIRMATION: 'bg-amber-400',
   CONFIRMED: 'bg-blue-500',
   ACTIVE: 'bg-indigo-500',
   PENDING: 'bg-amber-400',
@@ -86,7 +95,7 @@ const STATUS_COLORS: Record<string, string> = {
 }
 
 function OrderStatusBars({ byStatus }: { byStatus: Record<string, number> }) {
-  const entries = Object.entries(byStatus).sort((a, b) => b[1] - a[1])
+  const entries = Object.entries(byStatus).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
   const max = Math.max(...entries.map(([, v]) => v), 1)
   const total = entries.reduce((s, [, v]) => s + v, 0)
 
@@ -94,11 +103,11 @@ function OrderStatusBars({ byStatus }: { byStatus: Record<string, number> }) {
     <div className="space-y-3">
       {entries.map(([status, count]) => {
         const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0'
-        const color = STATUS_COLORS[status] ?? 'bg-gray-300'
+        const color = STATUS_COLORS[orderStatParts(status).status] ?? 'bg-gray-300'
         return (
           <div key={status} className="group">
             <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate text-gray-700 font-medium">{status.replace(/_/g, ' ')}</span>
+              <span className="min-w-0 truncate text-gray-700 font-medium">{orderStatParts(status).label}</span>
               <span className="shrink-0 text-gray-500 tabular-nums">
                 {count} <span className="text-gray-400 text-xs">({pct}%)</span>
               </span>
@@ -300,12 +309,13 @@ export default function VVAnalyticsPage() {
        * above (real card money); the old FX-converted revenue cards were removed so no estimated
        * USD figure sits next to the real AUD ones. */}
       {!overview.isLoading && overview.data && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           <StatCard
             icon={<Wifi className="h-5 w-5 text-blue-500" />}
             tint="bg-blue-50"
             label="eSIM orders"
             value={String(overview.data.esimOrders)}
+            sub={overview.data.topups ? `+ ${overview.data.topups} top-up${overview.data.topups === 1 ? '' : 's'}` : undefined}
           />
           <StatCard
             icon={<PlaneTakeoff className="h-5 w-5 text-violet-500" />}
@@ -320,10 +330,22 @@ export default function VVAnalyticsPage() {
             value={String(overview.data.benefitBookings)}
           />
           <StatCard
-            icon={<ArrowUpRight className="h-5 w-5 text-rose-500" />}
+            icon={<Car className="h-5 w-5 text-rose-500" />}
             tint="bg-rose-50"
             label="Pick & Drop bookings"
             value={String(overview.data.transferBookings)}
+          />
+          <StatCard
+            icon={<Plane className="h-5 w-5 text-indigo-500" />}
+            tint="bg-indigo-50"
+            label="Flight bookings"
+            value={String(overview.data.flightBookings ?? '—')}
+          />
+          <StatCard
+            icon={<Crown className="h-5 w-5 text-yellow-600" />}
+            tint="bg-yellow-50"
+            label="VeloxClub memberships"
+            value={String(overview.data.clubMemberships ?? '—')}
           />
         </div>
       )}
@@ -417,6 +439,9 @@ export default function VVAnalyticsPage() {
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">eSIM</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Lounge</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Benefits</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Pick &amp; Drop</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Flights</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">VeloxClub</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Total</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Card charged (AUD)</th>
                   <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider" style={{ minWidth: 140 }}>Spend</th>
@@ -449,6 +474,9 @@ export default function VVAnalyticsPage() {
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{formatMoney(c.esimSpend, currency)}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{formatMoney(c.loungeSpend, currency)}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{formatMoney(c.benefitSpend, currency)}</td>
+                      <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{formatMoney(c.transferSpend, currency)}</td>
+                      <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{formatMoney(c.travelSpend, currency)}</td>
+                      <td className="px-4 py-3 text-right text-sm tabular-nums text-gray-500">{c.clubSpend === undefined ? '—' : formatMoney(c.clubSpend, currency)}</td>
                       <td className="px-4 py-3 text-right text-sm tabular-nums font-semibold text-gray-900">
                         {formatMoney(c.totalSpend, currency)}
                         {c.nativeSpend && !(c.nativeSpend.length === 1 && c.nativeSpend[0].currency === spending.data?.currency) && (
@@ -574,7 +602,7 @@ export default function VVAnalyticsPage() {
                           <>
                             <span className="text-gray-300">·</span>
                             <Badge variant={statusBadgeVariant(o.status)} className="shrink-0 text-[10px] px-1.5 py-0">
-                              {o.status}
+                              {o.status.replace(/_/g, ' ')}
                             </Badge>
                           </>
                         )}

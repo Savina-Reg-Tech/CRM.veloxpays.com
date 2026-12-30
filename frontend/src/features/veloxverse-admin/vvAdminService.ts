@@ -1,5 +1,6 @@
 import api from '@/lib/axios'
 import type {
+  FlightChange, FlightChangeListData, FlightChangeListParams, QuoteFlightChangeInput, CompleteFlightChangeInput, OpenFlightChangeInput,
   AnalyticsOverview, RevenueSeries, GrowthSeries, PopularPackagesResult,
   RecentActivity, RecentActivityPage, OrderStats, CustomerSpendingResult, CardCharges,
   AdminOrderRow, AdminOrderDetail, VVPagination, EsimCancelResult,
@@ -7,7 +8,7 @@ import type {
   LoungeBookingTypeFilter, LoungeResourceType, LoungeCatalogueFilters, LoungeCataloguePage, CatalogueCountry,
   AdminTransferBooking, TransferCancelReason, TransferCancelResult,
   PromoCode, PromoCodeStats, CreatePromoCodeInput, PromoUsagesPage, PromoUsageFilters,
-  PricingRule, PricingAuditEntry,
+  PricingRule, PricingAuditEntry, FlightMarginPreview, FlightMarginPreviewInput,
   VVAdminUser, VVAdminUsersPage, VVAdminUserDetail, VVUserRole,
   VVSupportTicket, VVSupportStatistics, VVAdminTicketFilters, VVAdminSearchResult,
   VVAdminSettings, VVEsimApiTestResult, VVApiTestResult,
@@ -34,6 +35,7 @@ import type {
   FlightBookingDetail, FlightBookingListData, FlightBookingListParams, ResolveFlightBookingInput,
   CancelThroughApiInput, CancellationPreviewData, FlightCancellation, FlightCancellationListData, FlightCancellationListParams,
   RecordCancellationOutcomeInput,
+  EsimDeviceGuide, EsimDeviceGuideInput, NotificationSendsPage, SendNotificationInput,
 } from './types'
 import { limitOrZero } from './pointsLimits'
 import { billingParams } from './billingReports'
@@ -447,6 +449,40 @@ export const vvFlightCancellationService = {
   },
 }
 
+// ── Flight date changes ─────────────────────────────────────────────
+const changePath = (reference: string) => `${TRAVEL}/flight-changes/${encodeURIComponent(reference)}`
+
+export const vvFlightChangeService = {
+  async list(params: FlightChangeListParams = {}) {
+    const { data } = await api.get<VVResponse<FlightChangeListData>>(`${TRAVEL}/flight-changes`, { params: cleanParams(params) })
+    return data.data
+  },
+  async get(reference: string) {
+    const { data } = await api.get<VVResponse<FlightChange>>(changePath(reference))
+    return data.data
+  },
+  /** Sends or replaces the price; VeloxVerse converts it and emails the customer. */
+  async quote(reference: string, input: QuoteFlightChangeInput) {
+    const { data } = await api.post<VVResponse<FlightChange>>(`${changePath(reference)}/quote`, input)
+    return data.data
+  },
+  /** The airline made the change. Irreversible — never retried. */
+  async complete(reference: string, input: CompleteFlightChangeInput) {
+    const { data } = await api.post<VVResponse<FlightChange>>(`${changePath(reference)}/complete`, input)
+    return data.data
+  },
+  /** Refuses the change; a paid one is refunded in full. Irreversible — never retried. */
+  async reject(reference: string, note: string) {
+    const { data } = await api.post<VVResponse<FlightChange>>(`${changePath(reference)}/reject`, { note })
+    return data.data
+  },
+  /** Staff open one for a customer who phoned. */
+  async open(orderNo: string, input: OpenFlightChangeInput) {
+    const { data } = await api.post<VVResponse<FlightChange>>(`${TRAVEL}/flight-bookings/${encodeURIComponent(orderNo)}/change-request`, input)
+    return data.data
+  },
+}
+
 /** Drops empty filter values so they aren't sent as `?search=`. */
 function cleanParams<T extends object>(params: T): Partial<T> {
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')) as Partial<T>
@@ -485,6 +521,11 @@ export const vvPricingService = {
   async remove(id: string, changeReason: string) {
     const { data } = await api.delete<VVResponse<{ rule: PricingRule }>>(`${VV}/admin/pricing-rules/${id}`, { data: { changeReason } })
     return data.data.rule
+  },
+  /** What a fare would sell for (AUD). Read only. */
+  async flightPreview(input: FlightMarginPreviewInput) {
+    const { data } = await api.post<VVResponse<FlightMarginPreview>>(`${VV}/admin/pricing-rules/flight-preview`, input)
+    return data.data
   },
   async ruleAudit(id: string) {
     const { data } = await api.get<VVResponse<{ audits: PricingAuditEntry[] }>>(`${VV}/admin/pricing-rules/${id}/audit`)
@@ -1131,6 +1172,43 @@ export const vvAvailabilityService = {
   /** `country: null` clears it — the IP country applies again. */
   async setCustomerCountry(userId: string, body: { country: string | null; reason?: string }) {
     const { data } = await api.put<VVResponse<CustomerCountry>>(`${SA}/customers/${encodeURIComponent(userId)}/country`, body)
+    return data.data
+  },
+}
+
+// ── eSIM compatible devices ─────────────────────────────────────────
+const EC = `${VV}/admin/esim-compatibility`
+
+export const vvEsimDeviceService = {
+  async list() {
+    const { data } = await api.get<VVResponse<{ guides: EsimDeviceGuide[] }>>(EC)
+    return data.data.guides
+  },
+  async create(input: EsimDeviceGuideInput) {
+    const { data } = await api.post<VVResponse<{ guide: EsimDeviceGuide }>>(EC, input)
+    return data.data.guide
+  },
+  async update(id: string, input: EsimDeviceGuideInput) {
+    const { data } = await api.put<VVResponse<{ guide: EsimDeviceGuide }>>(`${EC}/${encodeURIComponent(id)}`, input)
+    return data.data.guide
+  },
+  async remove(id: string) {
+    await api.delete(`${EC}/${encodeURIComponent(id)}`)
+  },
+}
+
+// ── Notifications staff send ────────────────────────────────────────
+export const vvNotificationService = {
+  async audience() {
+    const { data } = await api.get<VVResponse<{ customers: number }>>(`${VV}/admin/notifications/audience`)
+    return data.data
+  },
+  async sends(page = 1, limit = 20) {
+    const { data } = await api.get<VVResponse<NotificationSendsPage>>(`${VV}/admin/notifications/sends`, { params: { page, limit } })
+    return data.data
+  },
+  async send(input: SendNotificationInput) {
+    const { data } = await api.post<VVResponse<{ recipients: number; alreadySent?: boolean }>>(`${VV}/admin/notifications/send`, input)
     return data.data
   },
 }

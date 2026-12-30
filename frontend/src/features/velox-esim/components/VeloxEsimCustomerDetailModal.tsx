@@ -20,6 +20,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   TRANSFER: 'Pick & Drop',
   CLUB_MEMBERSHIP: 'VeloxClub',
   FLIGHT_BOOKING: 'Flight',
+  FLIGHT_CHANGE: 'Flight date change',
 }
 
 /** Title-cases an unmapped resourceType (e.g. a future module) rather than showing it raw. */

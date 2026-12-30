@@ -7,18 +7,20 @@ import Button from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import Skeleton from '@/components/ui/Skeleton'
 import { auditError } from '../../audit'
-import { FLIGHT_CANCELLATIONS_PATH, notDeparted } from '../../flightCancellations'
+import { FLIGHT_CANCELLATIONS_PATH, flightCancellationPath, notDeparted, openCancellation } from '../../flightCancellations'
 import { useCancellationPreview } from '../../hooks/useVVFlightCancellations'
-import type { FlightBookingDetail } from '../../types'
+import type { CancellationPreviewData, FlightBookingDetail } from '../../types'
 import { CancelThroughApiDialog, OpenCancellationDialog } from './CancellationDialogs'
 
 export default function CancellationPanel({ booking }: { booking: FlightBookingDetail }) {
   // Only a confirmed booking that hasn't flown can be cancelled; anything else needs no question.
   const eligible = booking.status === 'SUCCEEDED' && notDeparted(booking.departureDate)
-  const { data, isLoading, isError, error, refetch, isFetching } = useCancellationPreview(booking.orderNo, eligible)
-  const [dialog, setDialog] = useState<'api' | 'request' | null>(null)
+  const cancellation = openCancellation(booking)
+  const { data, isLoading, isError, error, refetch, isFetching } = useCancellationPreview(booking.orderNo, eligible && !cancellation)
+  // The quote is kept with the dialog: a refused cancellation can reload the booking, and the message must stay on screen.
+  const [dialog, setDialog] = useState<{ quote: NonNullable<CancellationPreviewData['preview']> } | 'request' | null>(null)
 
-  if (!eligible) return null
+  if (!eligible && !cancellation) return null
 
   const failure = isError ? auditError(error, 'Could not check cancellation options.') : null
 
@@ -31,7 +33,18 @@ export default function CancellationPanel({ booking }: { booking: FlightBookingD
         Cancel this booking
       </h2>
 
-      {isLoading ? (
+      {cancellation ? (
+        <div className="flex items-start gap-2.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+          <p className="min-w-0 break-words">
+            Cancellation{' '}
+            <Link to={flightCancellationPath(cancellation.reference)} className="break-all text-indigo-600 hover:underline">
+              {cancellation.reference}
+            </Link>{' '}
+            is already open
+          </p>
+        </div>
+      ) : isLoading ? (
         <div aria-busy="true" aria-label="Checking cancellation options">
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
@@ -61,7 +74,7 @@ export default function CancellationPanel({ booking }: { booking: FlightBookingD
             <p className="text-sm text-gray-600">
               This airline can be cancelled through TravelFusion. You&apos;ll see the airline&apos;s quote before anything happens.
             </p>
-            <Button variant="danger" className="min-h-11 shrink-0 sm:min-h-0" onClick={() => setDialog('api')}>
+            <Button variant="danger" className="min-h-11 shrink-0 sm:min-h-0" onClick={() => data.preview && setDialog({ quote: data.preview })}>
               <Ban className="h-4 w-4" aria-hidden />
               Cancel through TravelFusion
             </Button>
@@ -82,7 +95,7 @@ export default function CancellationPanel({ booking }: { booking: FlightBookingD
         )
       ) : null}
 
-      {dialog === 'api' && data?.preview && <CancelThroughApiDialog booking={booking} quote={data.preview} onClose={() => setDialog(null)} />}
+      {dialog && dialog !== 'request' && <CancelThroughApiDialog booking={booking} quote={dialog.quote} onClose={() => setDialog(null)} />}
       {dialog === 'request' && <OpenCancellationDialog booking={booking} onClose={() => setDialog(null)} />}
     </Card>
   )

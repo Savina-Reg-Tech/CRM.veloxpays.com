@@ -71,7 +71,7 @@ export function reconRangeParams(range: ReportRange, now = new Date()): { from?:
   return rangeParams(range, now)
 }
 
-const BILLING_SERVICES = new Set(['ESIM_ORDER', 'ESIM_TOPUP', 'TRANSFER', 'LOUNGE_VISIT', 'CLUB_MEMBERSHIP', 'FLIGHT_BOOKING'])
+const BILLING_SERVICES = new Set(['ESIM_ORDER', 'ESIM_TOPUP', 'TRANSFER', 'LOUNGE_VISIT', 'CLUB_MEMBERSHIP', 'FLIGHT_BOOKING', 'FLIGHT_CHANGE'])
 
 /** Where a reconciliation row's booking lives in the CRM, or null. */
 export function reconOrderLink(supplier: ReconSupplier, row: Pick<ReconRow, 'service' | 'orderNo' | 'visitId'>): string | null {

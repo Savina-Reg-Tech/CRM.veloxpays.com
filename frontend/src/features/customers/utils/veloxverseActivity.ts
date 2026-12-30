@@ -2,15 +2,15 @@ import type { VVAdminUserDetail } from '@/features/veloxverse-admin/types'
 import type {
   AdminBillingLineItem,
   AdminTransferBooking,
+  FlightBookingRow,
+  LoungeVisit,
   VVSupportTicket,
   ClubMembershipDetail,
 } from '@/features/veloxverse-admin/types'
 import { cardChargeForPayment, formatDate, ownCardCharge, type CardCharge } from '@/features/veloxverse-admin/utils'
 import type { Lead } from '@/features/forms/types'
 
-// Note: VeloxVerse doesn't sell lounge "memberships" (recurring plans) — only one-off paid
-// lounge/benefit bookings, which show up via the billing ledger instead, not this feed.
-export type CustomerActivityKind = 'ESIM' | 'TRANSFER' | 'SUPPORT' | 'FORM' | 'CLUB'
+export type CustomerActivityKind = 'ESIM' | 'LOUNGE' | 'TRANSFER' | 'FLIGHT' | 'SUPPORT' | 'FORM' | 'CLUB'
 
 export interface CustomerActivityItem {
   id: string
@@ -71,6 +71,8 @@ function isCancelledStatus(status: string): boolean {
 export function buildVeloxVerseActivity(input: {
   detail: VVAdminUserDetail | undefined
   transfers: AdminTransferBooking[]
+  flights?: FlightBookingRow[]
+  loungeVisits?: LoungeVisit[]
   tickets: VVSupportTicket[]
   leads?: Lead[]
   clubMemberships?: ClubMembershipDetail[]
@@ -94,7 +96,7 @@ export function buildVeloxVerseActivity(input: {
       ...cardCharge(input.cardChargeByOrderNo?.(o.orderNo)),
       isPending: isPendingStatus(o.status),
       isCancelled: isCancelledStatus(o.status),
-      at: o.orderNo,
+      at: o.createdAt ?? o.orderNo,
     })
   }
 
@@ -111,6 +113,43 @@ export function buildVeloxVerseActivity(input: {
       isPending: isPendingStatus(t.status),
       isCancelled: isCancelledStatus(t.status),
       at: t.createdAt ?? t.orderNo,
+    })
+  }
+
+  for (const v of input.loungeVisits ?? []) {
+    const status = v.status.toUpperCase()
+    items.push({
+      id: `lounge-${v.id}`,
+      kind: 'LOUNGE',
+      title: v.loungeName ?? 'Lounge booking',
+      subtitle: v.orderId ?? undefined,
+      status,
+      amountUsd: (v.totalCost ?? 0) / 100,
+      currency: v.currency,
+      ...cardCharge(input.cardChargeByOrderNo?.(v.orderId ?? v.id)),
+      // A confirmed visit needs nothing from staff.
+      isPending: status === 'PENDING_CONFIRMATION',
+      isCancelled: isCancelledStatus(status),
+      at: v.createdAt,
+    })
+  }
+
+  for (const f of input.flights ?? []) {
+    const total = f.pricing?.approved ?? f.pricing?.airline ?? f.fare
+    const card = f.pricing?.card
+    items.push({
+      id: `flight-${f.orderNo}`,
+      kind: 'FLIGHT',
+      title: `${f.origin} → ${f.destination}${f.airline ? ` · ${f.airline}` : ''}`,
+      subtitle: f.pnr ? `${f.orderNo} · PNR ${f.pnr}` : f.orderNo,
+      status: f.status,
+      amountUsd: total.amountCents / 100,
+      currency: total.currency,
+      ...(card ? cardCharge({ amount: card.amountCents / 100, currency: card.currency }) : {}),
+      // Only a flagged booking waits on staff.
+      isPending: f.needsReview,
+      isCancelled: isCancelledStatus(f.status),
+      at: f.createdAt,
     })
   }
 

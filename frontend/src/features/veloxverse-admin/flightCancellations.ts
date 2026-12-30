@@ -4,6 +4,7 @@ import type { BadgeVariant } from '@/components/ui/Badge'
 import { centsIn } from './flightBookings'
 import type {
   CancellationAmounts,
+  FlightBookingRow,
   FlightCancellation,
   FlightCancellationMode,
   FlightCancellationRefundStatus,
@@ -46,6 +47,18 @@ export const refundStatusMeta = (s: string): Meta => REFUND_META[s as FlightCanc
 
 export const modeLabel = (m: FlightCancellationMode | string) =>
   m === 'API' ? 'Through TravelFusion' : m === 'STAFF_REQUEST' ? 'Staff cancel with the airline' : m
+
+const OPEN_STATUSES: FlightCancellationStatus[] = ['REQUESTED', 'STARTING', 'IN_PROGRESS', 'UNCONFIRMED']
+
+/** The booking's cancellation while it is still open; null when it is closed, there is none, or VeloxVerse doesn't say. */
+export function openCancellation(booking: Pick<FlightBookingRow, 'cancellation'>) {
+  const c = booking.cancellation
+  return c && OPEN_STATUSES.includes(c.status) ? c : null
+}
+
+/** "Air Asia (AK)"; null when VeloxVerse didn't send the name. */
+export const airlineLabel = (c: Pick<FlightCancellation, 'airlineName' | 'airlineCode'>): string | null =>
+  c.airlineName ? `${c.airlineName}${c.airlineCode ? ` (${c.airlineCode})` : ''}` : null
 
 /** What the status means for staff — shown on the detail page. */
 export function statusExplanation(c: Pick<FlightCancellation, 'status' | 'mode' | 'refundStatus'>): string | null {
@@ -94,6 +107,39 @@ export const amountsLine = (a: CancellationAmounts | null | undefined) =>
         fee: centsIn(a.feeCents, a.currency),
       }
     : null
+
+/**
+ * The amounts of one side, as label + value rows. The kept part is split when Velox kept some of its own charges or paid
+ * some of the airline's fee (Flexi), and then adds up to paid − refund.
+ */
+export function amountRows(a: CancellationAmounts): Array<[label: string, amount: string]> {
+  const money = (cents: number) => centsIn(cents, a.currency)
+  const kept = a.veloxKeptCents ?? 0
+  const paid = a.veloxPaidCents ?? 0
+  const total: [string, string] = ['Paid', money(a.paidCents)]
+  const refund: [string, string] = ['Refund', money(a.refundCents)]
+  if (kept <= 0 && paid <= 0) return [total, refund, ['Fee kept by the airline', money(a.feeCents)]]
+  const fee: [string, string] = ['Airline fee', money(a.feeCents - kept + paid)]
+  const charges: Array<[string, string]> = kept > 0 ? [['Velox charges kept', money(kept)]] : []
+  return paid > 0
+    ? [total, fee, ['Paid by Velox (Flexi)', `−${money(paid)}`], ...charges, refund]
+    : [total, refund, fee, ...charges]
+}
+
+/** Whose fee it is, for the note under the customer's amounts. */
+export function feeNote(customer: CancellationAmounts | null | undefined): string {
+  const kept = (customer?.veloxKeptCents ?? 0) > 0
+  if ((customer?.veloxPaidCents ?? 0) > 0) {
+    return `Velox pays part of the airline's fee because this is a Flexi fare${kept ? ", and keeps its own charges under the booking's refund option" : ''}.`
+  }
+  return kept
+    ? "Velox keeps its own charges under this booking's refund option, on top of the airline's fee."
+    : "The fee is the airline's own — Velox adds none."
+}
+
+/** For staff, on bookings paid with a promo code. VeloxVerse does the sums; the CRM only shows them. */
+export const PROMO_REFUND_NOTE =
+  "On a cancellation the promo discount is counted against Velox's margin first, then the Flexi add-on, then the airline part. VeloxVerse works out the refund."
 
 /** "staff:ops@x.com" → "Staff · ops@x.com". */
 export function actorLabel(by: string | null | undefined): string {

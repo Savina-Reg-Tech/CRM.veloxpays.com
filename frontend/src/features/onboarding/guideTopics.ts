@@ -228,6 +228,21 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     links: [{ label: 'eSIM Orders', to: '/dashboard/veloxverse/esim-orders' }],
   },
   {
+    id: 'esim-devices',
+    section: 'VeloxVerse services',
+    title: 'eSIM devices',
+    summary: 'The devices customers are told support eSIM.',
+    page: '/dashboard/veloxverse/esim-devices',
+    keywords: ['esim', 'device', 'phone', 'compatible', 'supported', 'brand', 'model'],
+    steps: [
+      'Open eSIM devices and search for a brand or device.',
+      '"Add brand" adds a new one: list the supported devices, one per line, and optionally the steps to check a phone.',
+      'Use the pencil to edit a brand. Turn off "Show to customers" to hide it without deleting it.',
+      'Changes show in VeloxVerse straight away, when a customer adds a device.',
+    ],
+    links: [{ label: 'eSIM devices', to: '/dashboard/veloxverse/esim-devices' }],
+  },
+  {
     id: 'bookings',
     section: 'VeloxVerse services',
     title: 'Lounge & benefits bookings',
@@ -329,6 +344,23 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     links: [{ label: 'Flight cancellations', to: '/dashboard/veloxverse/flight-cancellations' }],
   },
 
+  {
+    id: 'flight-changes',
+    section: 'VeloxVerse services',
+    title: 'Flight date changes',
+    summary: 'Price new dates, then make the change once the customer has paid.',
+    page: '/dashboard/veloxverse/flight-changes',
+    keywords: ['flight', 'date', 'change', 'reschedule', 'airline', 'price', 'quote', 'flexi', 'pnr'],
+    steps: [
+      'Open Date changes. Changes that need review are in red at the top, then paid ones, then the rest, oldest first.',
+      'On a new request, check the flights and price with the airline, then use "Send price". Enter the airline\'s full price and full fee in the airline\'s currency. VeloxVerse converts it, takes off any Flexi help and emails the customer.',
+      'Change the ticket with the airline only when the status is "Paid". Then use "Record the change" with the PNR and new flights, or "Not made, refund" if the airline did not make it.',
+      'Online changes are made automatically. Act only when one says it needs review, and check with TravelFusion or the airline first: never refund or book again before checking.',
+      'For a customer who phoned, open the booking in Flight bookings and choose "Request date change".',
+    ],
+    links: [{ label: 'Date changes', to: '/dashboard/veloxverse/flight-changes' }],
+  },
+
   // ── VeloxVerse customers ─────────────────────────────────────────
   {
     id: 'app-users',
@@ -359,6 +391,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       'Change the "Status" dropdown to move it along; the "Audit trail" shows what happened.',
     ],
     links: [{ label: 'Support Tickets', to: '/dashboard/veloxverse/support' }],
+  },
+
+  {
+    id: 'send-notifications',
+    section: 'VeloxVerse customers',
+    title: 'Send a notification',
+    summary: 'Message one customer or all of them inside VeloxVerse.',
+    page: '/dashboard/veloxverse/notifications',
+    keywords: ['notification', 'message', 'announce', 'broadcast', 'bell', 'send'],
+    steps: [
+      'Open Notifications. Choose "One customer" and search for them, or "All active customers".',
+      'Pick a type, then write the title and message. The preview shows what customers will see.',
+      'Choose "Review before sending", check who gets it, then send. It arrives straight away and can\'t be taken back.',
+      '"Sent by your team" shows what was sent, to whom and by whom. No email or text message is sent.',
+    ],
+    links: [{ label: 'Notifications', to: '/dashboard/veloxverse/notifications' }],
   },
 
   // ── Rewards ──────────────────────────────────────────────────────

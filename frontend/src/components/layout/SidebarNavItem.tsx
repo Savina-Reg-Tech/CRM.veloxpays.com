@@ -4,6 +4,7 @@ import type { NavItem } from '@/types'
 import { usePickdropBadge } from '@/features/veloxverse-admin/hooks/usePickdropEmails'
 import { useFlightReviewBadge } from '@/features/veloxverse-admin/hooks/useVVFlightBookings'
 import { useCancellationBadge } from '@/features/veloxverse-admin/hooks/useVVFlightCancellations'
+import { useChangeBadge } from '@/features/veloxverse-admin/hooks/useVVFlightChanges'
 import { navTarget } from '@/features/onboarding/targets'
 
 interface Props {
@@ -48,6 +49,12 @@ function FlightCancellationsBadge({ collapsed }: { collapsed: boolean }) {
   return <CountBadge total={total} label={`${total} need action`} collapsed={collapsed} />
 }
 
+/** Date changes waiting on staff: to price, or paid and still to be made. */
+function FlightChangesBadge({ collapsed }: { collapsed: boolean }) {
+  const total = useChangeBadge()
+  return <CountBadge total={total} label={`${total} need action`} collapsed={collapsed} />
+}
+
 export default function SidebarNavItem({ item, collapsed = false, onClick }: Props) {
   const Icon = item.icon
 
@@ -80,6 +87,7 @@ export default function SidebarNavItem({ item, collapsed = false, onClick }: Pro
           {item.badge === 'pickdropEmails' && <PickdropEmailsBadge collapsed={collapsed} />}
           {item.badge === 'flightReview' && <FlightReviewBadge collapsed={collapsed} />}
           {item.badge === 'flightCancellations' && <FlightCancellationsBadge collapsed={collapsed} />}
+          {item.badge === 'flightChanges' && <FlightChangesBadge collapsed={collapsed} />}
         </>
       )}
     </NavLink>

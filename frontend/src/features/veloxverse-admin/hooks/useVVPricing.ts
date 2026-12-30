@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { vvPricingService } from '../vvAdminService'
-import type { PricingRule } from '../types'
+import type { FlightMarginPreviewInput, PricingRule } from '../types'
 
-export function useVVPricingRules(status?: string) {
+export function useVVPricingRules(status?: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['vv-pricing', 'list', status ?? 'all'],
     queryFn: () => vvPricingService.list(status),
   })
@@ -63,6 +64,11 @@ export function useVVDuplicateRule() {
     mutationFn: (id: string) => vvPricingService.duplicate(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['vv-pricing'] }),
   })
+}
+
+/** Read only, so nothing is refetched. */
+export function useVVFlightMarginPreview() {
+  return useMutation({ mutationFn: (input: FlightMarginPreviewInput) => vvPricingService.flightPreview(input) })
 }
 
 export function useVVDeleteRule() {

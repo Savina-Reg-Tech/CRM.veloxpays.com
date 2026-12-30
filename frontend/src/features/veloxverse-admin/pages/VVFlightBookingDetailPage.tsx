@@ -2,7 +2,7 @@
 // irreversible actions that record its final outcome (only while VeloxVerse says `canResolve`).
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, CreditCard, Hash, Info, Plane, User, Users, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, CreditCard, Hash, Info, Phone, Plane, User, Users, XCircle } from 'lucide-react'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -11,6 +11,7 @@ import { useToast } from '@/app/providers/ToastProvider'
 import { auditError } from '../audit'
 import { Banner } from '../components/pickdrop-emails/PdUI'
 import CancellationPanel from '../components/flights/CancellationPanel'
+import ChangePanel from '../components/flights/ChangePanel'
 import ResolveFlightDialog from '../components/flights/ResolveFlightDialog'
 import {
   FLIGHT_BOOKINGS_PATH,
@@ -19,12 +20,16 @@ import {
   flightStatusMeta,
   moneyIn,
   passengerName,
+  promoLabel,
   relativeTime,
   refundStatusLabel,
   reviewReasonInfo,
   travellersLabel,
   type ResolveOutcome,
 } from '../flightBookings'
+import { PROMO_REFUND_NOTE, cancellationStatusMeta, flightCancellationPath, openCancellation } from '../flightCancellations'
+import { flexiBenefits } from '../flightFlexi'
+import { veloxTermsLabel } from '../flightMargin'
 import { useVVFlightBooking } from '../hooks/useVVFlightBookings'
 import { formatVisitDate } from '../loungeUtils'
 import { formatDateTime } from '../utils'
@@ -108,16 +113,18 @@ function Resolution({ resolution }: { resolution: NonNullable<FlightBookingDetai
   )
 }
 
-/** The amounts, kept apart and in order (airline → booking total → credit → paid → card), refunds separately. */
+/** The amounts, kept apart and in order (airline → booking total → promo code → credit → paid → card), refunds separately. */
 function PaymentCard({ booking }: { booking: FlightBookingDetail }) {
-  const { payment, pricing, charge } = booking
+  const { payment, pricing, charge, velox } = booking
   if (!pricing) {
     // Older VeloxVerse without `pricing`: the single-amount view.
     const credit = payment?.creditAppliedCents ?? 0
+    const promo = payment?.promoDiscountCents ?? 0
     return payment ? (
       <dl>
         <Row label="Status">{payment.status}</Row>
         <Row label="Amount">{centsIn(payment.amountCents, payment.currency)}</Row>
+        <Row label={promoLabel(payment.promoCode)}>{promo > 0 ? <>−{centsIn(promo, payment.currency)}</> : null}</Row>
         <Row label="Wallet credit used">{credit > 0 ? centsIn(credit, payment.currency) : null}</Row>
         <Row label="Charged to card">{payment.cardAmountCents != null ? centsIn(payment.cardAmountCents, payment.cardCurrency) : null}</Row>
         <Row label="Refund">{booking.refundState === 'issued' ? 'Issued' : booking.refundState === 'pending' ? 'Pending' : null}</Row>
@@ -130,18 +137,45 @@ function PaymentCard({ booking }: { booking: FlightBookingDetail }) {
     )
   }
   const { paymentState } = pricing
+  const takenOff = [pricing.promo && 'promo code', pricing.credit && 'credit'].filter(Boolean).join(' and ')
   const estimate = charge?.estimateShown
   const diff = charge?.chargeMinusEstimateCents ?? null
   return (
     <div className="space-y-2">
       <dl>
         <Row label="Airline fare">{moneyIn(pricing.airline)}</Row>
+        {velox && (
+          <Row label="Velox margin">
+            {centsIn(velox.marginCents, velox.currency)}
+            <span className="block text-xs font-normal text-gray-500">{veloxTermsLabel(velox, booking.travellers)}</span>
+            <span className="block text-xs font-normal text-gray-500">On cancellation: option {velox.refundOption}</span>
+          </Row>
+        )}
+        {velox && velox.addOnCents > 0 && (
+          <Row label="Flexi add-on">
+            {centsIn(velox.addOnCents, velox.currency)}
+            {velox.terms.flexi && <span className="block text-xs font-normal text-gray-500">{flexiBenefits(velox.terms.flexi)}</span>}
+          </Row>
+        )}
+        {velox && (velox.changeHelpCents ?? 0) > 0 && (
+          <Row label="Paid by Velox for date changes">{centsIn(velox.changeHelpCents, velox.currency)}</Row>
+        )}
+        {velox?.capLeftCents != null && <Row label="Flexi limit left">{centsIn(velox.capLeftCents, velox.currency)}</Row>}
+        {velox && (velox.coveredCents ?? 0) > 0 && (
+          <Row label="Free extras paid by Velox">−{centsIn(velox.coveredCents, velox.currency)}</Row>
+        )}
         <Row label="Booking total">
           {pricing.approved ? moneyIn(pricing.approved) : <span className="font-normal text-gray-500">— booked before preferred-currency pricing</span>}
         </Row>
+        {pricing.promo && (
+          <Row label={promoLabel(pricing.promo.code)}>
+            −{moneyIn(pricing.promo)}
+            <span className="block text-xs font-normal text-gray-500">{PROMO_REFUND_NOTE}</span>
+          </Row>
+        )}
         <Row label="Account credit applied">{pricing.credit ? moneyIn(pricing.credit) : null}</Row>
         {paymentState !== 'none' && paymentState !== 'not_charged' && (
-          <Row label={pricing.credit ? 'Paid after credit' : 'Paid'}>{pricing.payment ? moneyIn(pricing.payment) : null}</Row>
+          <Row label={takenOff ? `Paid after ${takenOff}` : 'Paid'}>{pricing.payment ? moneyIn(pricing.payment) : null}</Row>
         )}
         <Row label="Charged to card (AUD)">
           {pricing.card && (
@@ -211,6 +245,49 @@ function PaymentCard({ booking }: { booking: FlightBookingDetail }) {
   )
 }
 
+/** What the customer entered or chose for one passenger, or (null) for the whole booking. */
+function Extras({ booking, passengerIndex }: { booking: FlightBookingDetail; passengerIndex: number | null }) {
+  const answers = (booking.airlineAnswers ?? []).filter((a) => a.passengerIndex === passengerIndex)
+  const addOns = (booking.addOns ?? []).filter((a) => a.passengerIndex === passengerIndex)
+  if (answers.length + addOns.length === 0) return null
+  return (
+    <ul className="mt-1 space-y-0.5 break-words text-xs text-gray-500">
+      {answers.map((a, i) => (
+        <li key={`answer-${i}`}>
+          {a.label}: {a.value}
+        </li>
+      ))}
+      {addOns.map((a, i) => (
+        <li key={`addon-${i}`}>
+          {a.label}: {a.detail}
+          {a.flight ? ` (${a.flight})` : ''}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ContactCard({ contact }: { contact: NonNullable<FlightBookingDetail['contact']> }) {
+  const { address } = contact
+  return (
+    <Section icon={<Phone className="h-4 w-4" />} title="Contact given to the airline">
+      <dl>
+        <Row label="Email">{contact.email}</Row>
+        <Row label="Mobile phone">{contact.mobilePhone}</Row>
+        <Row label="Home phone">
+          {contact.homePhone}
+          {contact.homePhone === contact.mobilePhone && (
+            <span className="block text-xs font-normal text-gray-500">Same as mobile</span>
+          )}
+        </Row>
+        <Row label="Address">
+          {[address.street, address.city, address.state, address.postcode, address.countryCode].filter(Boolean).join(', ')}
+        </Row>
+      </dl>
+    </Section>
+  )
+}
+
 function Booking({ booking }: { booking: FlightBookingDetail }) {
   const { customer, travellers } = booking
   return (
@@ -242,11 +319,21 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
           </Row>
           <Row label="Departure">{formatVisitDate(booking.departureDate)}</Row>
           <Row label="Return">{booking.returnDate ? formatVisitDate(booking.returnDate) : 'One way'}</Row>
+          {(booking.flights ?? []).map((f, i) => (
+            <Row key={i} label={f.flightCode || (f.flightNumber ? `Flight ${f.flightNumber}` : `Flight ${i + 1}`)}>
+              {f.origin} → {f.destination}
+              {/* Airport local times, shown as sent: never shifted to the viewer's time zone. */}
+              <span className="block text-xs font-normal text-gray-500">
+                {[f.departs, f.arrives].map((t) => t?.replace('-', ' ') ?? '—').join(' → ')}
+              </span>
+            </Row>
+          ))}
           <Row label="Airline">
             {booking.airline ? `${booking.airline}${booking.airlineCode ? ` (${booking.airlineCode})` : ''}` : booking.airlineCode}
           </Row>
           <Row label="Supplier">{booking.supplier}</Row>
           <Row label="Cabin">{cabinLabel(booking.cabinClass)}</Row>
+          <Row label="Fare">{booking.fareCard && `${booking.fareCard.name}${booking.fareCard.kind === 'AIRLINE' ? ' (airline fare)' : ''}`}</Row>
           <Row label="Travellers">{travellersLabel(travellers)}</Row>
           <Row label="Airline fare">{moneyIn(booking.pricing?.airline ?? booking.fare)}</Row>
           <Row label="Booked on">{formatDateTime(booking.createdAt)}</Row>
@@ -270,6 +357,7 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
                     `Born ${formatVisitDate(p.dateOfBirth)}`,
                     p.nationality,
                     p.passportNumber && `Passport ${p.passportNumber}`,
+                    p.passportExpiry && `Expires ${formatVisitDate(p.passportExpiry)}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -277,13 +365,16 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
                 {(p.email || p.phone) && (
                   <p className="break-all text-xs text-gray-500">{[p.email, p.phone].filter(Boolean).join(' · ')}</p>
                 )}
+                <Extras booking={booking} passengerIndex={i} />
               </li>
             ))}
           </ol>
         )}
+        <Extras booking={booking} passengerIndex={null} />
       </Section>
 
       <div className="min-w-0 space-y-4">
+        {booking.contact && <ContactCard contact={booking.contact} />}
         <Section icon={<Hash className="h-4 w-4" />} title="Supplier references">
           <dl className="divide-y divide-gray-100">
             <Reference label="TravelFusion booking ID" value={booking.tfBookingId} />
@@ -316,6 +407,8 @@ function Detail({ orderNo }: { orderNo: string }) {
   const failure = isError ? auditError(error, 'Could not load this booking.') : null
   const reason = booking?.needsReview ? reviewReasonInfo(booking.reviewReason) : null
   const status = booking ? flightStatusMeta(booking.status) : null
+  const cancellation = booking ? openCancellation(booking) : null
+  const cancellationStatus = cancellation && cancellationStatusMeta(cancellation.status)
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -328,7 +421,9 @@ function Detail({ orderNo }: { orderNo: string }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="min-w-0 break-all text-2xl font-bold text-gray-900">{orderNo}</h1>
           {status && <Badge variant={status.variant}>{status.label}</Badge>}
+          {cancellationStatus && <Badge variant={cancellationStatus.variant}>{cancellationStatus.label}</Badge>}
           {booking?.needsReview && <Badge variant="warning">Needs review</Badge>}
+          {booking?.simulated && <Badge variant="neutral">Test booking</Badge>}
         </div>
       </header>
 
@@ -369,6 +464,21 @@ function Detail({ orderNo }: { orderNo: string }) {
             >
               {failure.message}
             </Banner>
+          )}
+
+          {cancellation && (
+            <Banner
+              tone="warning"
+              title={
+                <>
+                  Cancellation{' '}
+                  <Link to={flightCancellationPath(cancellation.reference)} className="break-all underline">
+                    {cancellation.reference}
+                  </Link>{' '}
+                  is open: {cancellationStatus?.label}.
+                </>
+              }
+            />
           )}
 
           {reason && (
@@ -412,6 +522,8 @@ function Detail({ orderNo }: { orderNo: string }) {
           )}
 
           {booking.resolution && <Resolution resolution={booking.resolution} />}
+
+          <ChangePanel booking={booking} />
 
           <CancellationPanel booking={booking} />
 

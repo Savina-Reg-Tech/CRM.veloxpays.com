@@ -15,6 +15,7 @@ import { useMediaQuery } from '../components/vv-audit/useMediaQuery'
 import {
   CANCELLATION_REFUND_STATUSES,
   CANCELLATION_STATUSES,
+  airlineLabel,
   byOldestRequest,
   cancellationStatusMeta,
   departsSoon,
@@ -66,6 +67,18 @@ function RouteAndDate({ row }: { row: FlightCancellation }) {
   )
 }
 
+/** The airline with the supplier under it; only the supplier when VeloxVerse sent no name. */
+function Airline({ row }: { row: FlightCancellation }) {
+  const airline = airlineLabel(row)
+  if (!airline) return <>{row.supplier ?? '—'}</>
+  return (
+    <>
+      <span className="block text-gray-900">{airline}</span>
+      {row.supplier && <span className="block break-all text-xs text-gray-500">{row.supplier}</span>}
+    </>
+  )
+}
+
 function Requested({ row }: { row: FlightCancellation }) {
   return (
     <time dateTime={row.requestedAt} title={formatDateTime(row.requestedAt)} className="whitespace-nowrap">
@@ -97,9 +110,14 @@ function CancellationCard({ row, from }: { row: FlightCancellation; from: string
         </div>
         <div className="min-w-0 text-sm">
           <RouteAndDate row={row} />
+          {airlineLabel(row) && (
+            <div className="mt-1">
+              <Airline row={row} />
+            </div>
+          )}
           <p className="mt-1 break-all text-xs text-gray-500">
             Order {row.orderNo} · {modeLabel(row.mode)}
-            {row.supplier ? ` · ${row.supplier}` : ''}
+            {row.supplier && !airlineLabel(row) ? ` · ${row.supplier}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs">
@@ -186,7 +204,7 @@ export default function VVFlightCancellationsPage() {
     },
     { key: 'order', header: 'Order', render: (r: FlightCancellation) => <span className="font-mono text-xs">{r.orderNo}</span> },
     { key: 'route', header: 'Route and date', render: (r: FlightCancellation) => <RouteAndDate row={r} /> },
-    { key: 'airline', header: 'Airline / supplier', render: (r: FlightCancellation) => r.supplier ?? '—' },
+    { key: 'airline', header: 'Airline / supplier', render: (r: FlightCancellation) => <Airline row={r} /> },
     { key: 'mode', header: 'Mode', render: (r: FlightCancellation) => <span className="text-xs">{modeLabel(r.mode)}</span> },
     { key: 'status', header: 'Cancellation · Refund', render: (r: FlightCancellation) => <Statuses row={r} /> },
     { key: 'requested', header: 'Requested', render: (r: FlightCancellation) => <Requested row={r} /> },

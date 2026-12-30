@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Smartphone, Car, Headphones, HandHelping, Crown } from 'lucide-react'
+import { Armchair, Smartphone, Car, Headphones, HandHelping, Crown, Plane } from 'lucide-react'
 import Badge from '@/components/ui/Badge'
 import DualAmount from '@/components/ui/DualAmount'
 import { statusBadgeVariant } from '@/features/veloxverse-admin/utils'
@@ -7,7 +7,9 @@ import type { CustomerActivityItem } from '../utils/veloxverseActivity'
 
 const KIND_ICON: Record<CustomerActivityItem['kind'], ComponentType<{ className?: string }>> = {
   ESIM: Smartphone,
+  LOUNGE: Armchair,
   TRANSFER: Car,
+  FLIGHT: Plane,
   SUPPORT: Headphones,
   FORM: HandHelping,
   CLUB: Crown,
@@ -15,7 +17,9 @@ const KIND_ICON: Record<CustomerActivityItem['kind'], ComponentType<{ className?
 
 const KIND_LABEL: Record<CustomerActivityItem['kind'], string> = {
   ESIM: 'eSIM',
+  LOUNGE: 'Lounge & benefits',
   TRANSFER: 'Pick & Drop',
+  FLIGHT: 'Flight',
   SUPPORT: 'Support',
   FORM: 'Form',
   CLUB: 'Club',
@@ -31,7 +35,7 @@ function ActivityRow({ item }: { item: CustomerActivityItem }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-gray-900">{item.title}</p>
-          <Badge variant={statusBadgeVariant(item.status)}>{item.status}</Badge>
+          <Badge variant={statusBadgeVariant(item.status)}>{item.status.replace(/_/g, ' ')}</Badge>
           {item.isPending && !item.isCancelled && (
             <Badge variant="warning">Action needed</Badge>
           )}
@@ -53,7 +57,7 @@ function ActivityRow({ item }: { item: CustomerActivityItem }) {
 }
 
 /** Unified, time-sorted "everything this customer has done" feed — every VeloxVerse eSIM
- * order, transfer booking, lounge membership, support ticket, and CRM form request (e.g.
+ * order, lounge or benefit booking, transfer, flight, VeloxClub membership, support ticket, and CRM form request (e.g.
  * Meet & Greet) tied to the customer, in one list with one consistent look.
  *
  * Used on the VeloxVerse customer "360" page (VVUserDetailPage) — the destination the

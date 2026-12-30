@@ -19,6 +19,7 @@ export const SERVICE_LABEL: Record<string, string> = {
   TRANSFER: 'Pick & Drop',
   CLUB_MEMBERSHIP: 'VeloxClub',
   FLIGHT_BOOKING: 'Flights',
+  FLIGHT_CHANGE: 'Flight date change',
 }
 
 export function serviceLabel(service: string): string {
@@ -63,8 +64,9 @@ export const INITIATOR_LABEL: Record<BillingInitiatorKind, string> = {
 }
 
 /**
- * Where a payment / refund's order lives in the CRM, or null when there is no page for it (club,
- * flights) or no booking was ever made. An eSIM top-up's `orderNo` is its parent eSIM order's.
+ * Where a payment / refund's order lives in the CRM, or null when there is no page for it (club)
+ * or no booking was ever made. An eSIM top-up's `orderNo` is its parent eSIM order's, and a flight
+ * date change's is its flight's.
  */
 export function orderLink(row: { service: BillingService; orderNo: string | null; visitId: string | null }): string | null {
   switch (row.service) {
@@ -75,6 +77,9 @@ export function orderLink(row: { service: BillingService; orderNo: string | null
       return row.visitId ? `/dashboard/veloxverse/lounge-bookings/${encodeURIComponent(row.visitId)}` : null
     case 'TRANSFER':
       return row.orderNo ? `/dashboard/veloxverse/transfers?orderNo=${encodeURIComponent(row.orderNo)}` : null
+    case 'FLIGHT_BOOKING':
+    case 'FLIGHT_CHANGE':
+      return row.orderNo ? `/dashboard/veloxverse/flight-bookings/${encodeURIComponent(row.orderNo)}` : null
     default:
       return null
   }

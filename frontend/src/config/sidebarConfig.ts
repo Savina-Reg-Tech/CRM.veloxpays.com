@@ -28,6 +28,9 @@ import {
   Globe2,
   Plane,
   PlaneTakeoff,
+  CalendarClock,
+  TabletSmartphone,
+  BellRing,
 } from 'lucide-react'
 import type { NavItem, UserRole } from '@/types'
 
@@ -46,14 +49,17 @@ const CRM_ITEMS: NavItem[] = [
 const VV_ITEMS: NavItem[] = [
   // Services
   { label: 'eSIM Orders',     path: '/dashboard/veloxverse/esim-orders',     icon: Smartphone,  section: 'VeloxVerse services' },
+  { label: 'eSIM devices',    path: '/dashboard/veloxverse/esim-devices',    icon: TabletSmartphone, section: 'VeloxVerse services' },
   { label: 'Lounge',          path: '/dashboard/veloxverse/lounge',          icon: Armchair,    section: 'VeloxVerse services' },
   { label: 'Assist',          path: '/dashboard/veloxverse/transfers',       icon: Car,         section: 'VeloxVerse services' },
   { label: 'Pick & Drop Emails', path: '/dashboard/veloxverse/pickdrop/emails', icon: MailCheck,   section: 'VeloxVerse services', badge: 'pickdropEmails' },
   { label: 'Flight bookings', path: '/dashboard/veloxverse/flight-bookings', icon: Plane,       section: 'VeloxVerse services', badge: 'flightReview' },
   { label: 'Flight cancellations', path: '/dashboard/veloxverse/flight-cancellations', icon: PlaneTakeoff, section: 'VeloxVerse services', badge: 'flightCancellations' },
+  { label: 'Date changes', path: '/dashboard/veloxverse/flight-changes', icon: CalendarClock, section: 'VeloxVerse services', badge: 'flightChanges' },
   // Customers
   { label: 'App Users',       path: '/dashboard/veloxverse/users',           icon: UserRound,   section: 'Customers' },
   { label: 'Support',         path: '/dashboard/veloxverse/support',         icon: Headphones,  section: 'Customers' },
+  { label: 'Notifications',   path: '/dashboard/veloxverse/notifications',   icon: BellRing,    section: 'Customers' },
   // Rewards & marketing
   { label: 'Promo Codes',     path: '/dashboard/veloxverse/promo-codes',     icon: Tag,         section: 'Rewards' },
   { label: 'Points',          path: '/dashboard/veloxverse/points',          icon: Star,        section: 'Rewards' },

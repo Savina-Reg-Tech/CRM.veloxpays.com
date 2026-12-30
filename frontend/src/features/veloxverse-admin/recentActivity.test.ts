@@ -17,9 +17,15 @@ describe('activityTypeLabel / activityTypeBadgeClass', () => {
     expect(activityTypeLabel('CLUB')).toBe('VELOXCLUB')
   })
 
-  it('shows a type it does not know as sent, in a neutral badge', () => {
+  it('labels flights and their date changes', () => {
     expect(activityTypeLabel('FLIGHT')).toBe('FLIGHT')
-    expect(activityTypeBadgeClass('FLIGHT')).toContain('gray')
+    expect(activityTypeBadgeClass('FLIGHT')).not.toContain('gray')
+    expect(activityTypeLabel('FLIGHT_CHANGE')).toBe('FLIGHT DATE CHANGE')
+  })
+
+  it('shows a type it does not know as sent, in a neutral badge', () => {
+    expect(activityTypeLabel('HOTEL')).toBe('HOTEL')
+    expect(activityTypeBadgeClass('HOTEL')).toContain('gray')
     // Not fooled by Object.prototype keys.
     expect(activityTypeLabel('toString')).toBe('toString')
   })

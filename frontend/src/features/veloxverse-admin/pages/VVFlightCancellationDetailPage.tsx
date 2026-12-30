@@ -16,6 +16,8 @@ import {
   AIRLINE_AMOUNTS_NOTE,
   FLIGHT_CANCELLATIONS_PATH,
   actorLabel,
+  airlineLabel,
+  amountRows,
   amountsLine,
   cancellationStatusMeta,
   canRecordOutcome,
@@ -55,14 +57,15 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Amounts({ title, amounts, note }: { title: string; amounts: CancellationAmounts; note?: string }) {
-  const a = amountsLine(amounts)!
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</p>
       <dl>
-        <Row label="Paid">{a.paid}</Row>
-        <Row label="Refund">{a.refund}</Row>
-        <Row label="Fee kept by the airline">{a.fee}</Row>
+        {amountRows(amounts).map(([label, amount]) => (
+          <Row key={label} label={label}>
+            {amount}
+          </Row>
+        ))}
       </dl>
       {note && <p className="mt-1 text-xs text-gray-500">{note}</p>}
     </div>
@@ -134,6 +137,7 @@ function Loaded({ c, stale, onRetry, retrying }: { c: FlightCancellation; stale:
   const review = c.needsReview ? reviewReasonInfo(c.reviewReason) : null
   const soon = departsSoon(c.departureDate) && canRecordOutcome(c)
   const airline = amountsLine(c.airline)
+  const airlineName = airlineLabel(c)
   const reason = [...c.history].reverse().find((h) => h.note)?.note
 
   return (
@@ -215,7 +219,14 @@ function Loaded({ c, stale, onRetry, retrying }: { c: FlightCancellation; stale:
             </Row>
             <Row label="Route">{c.route}</Row>
             <Row label="Departure">{formatVisitDate(c.departureDate)}</Row>
-            <Row label="Supplier">{c.supplier}</Row>
+            {airlineName ? (
+              <Row label="Airline">
+                {airlineName}
+                {c.supplier && <span className="block break-all text-xs font-normal text-gray-500">{c.supplier}</span>}
+              </Row>
+            ) : (
+              <Row label="Supplier">{c.supplier}</Row>
+            )}
             <Row label="Booking status">{c.bookingStatus}</Row>
             <Row label="Mode">{modeLabel(c.mode)}</Row>
             <Row label="TravelFusion booking ref">{c.tfBookingReference && <span className="break-all font-mono">{c.tfBookingReference}</span>}</Row>

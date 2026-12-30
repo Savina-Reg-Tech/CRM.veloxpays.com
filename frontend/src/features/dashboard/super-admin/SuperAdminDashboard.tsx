@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  Car,
+  Plane,
   PlaneTakeoff,
   Plus,
   Users,
@@ -182,9 +184,9 @@ export default function SuperAdminDashboard() {
         <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
           <CardChargesPanel showByService={false} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
           {vvOverview.isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-xl" />)
+            Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-xl" />)
           ) : (
             <>
               <StatCard
@@ -208,6 +210,20 @@ export default function SuperAdminDashboard() {
                 label="Lounge & Benefit Bookings"
                 value={(vvOverview.data?.loungeBookings ?? 0) + (vvOverview.data?.benefitBookings ?? 0)}
                 to="/dashboard/veloxverse/lounge"
+              />
+              <StatCard
+                icon={<Car size={20} className="text-rose-500" />}
+                tint="bg-rose-50"
+                label="Pick & Drop Bookings"
+                value={vvOverview.data?.transferBookings ?? 0}
+                to="/dashboard/veloxverse/transfers"
+              />
+              <StatCard
+                icon={<Plane size={20} className="text-indigo-500" />}
+                tint="bg-indigo-50"
+                label="Flight Bookings"
+                value={vvOverview.data?.flightBookings ?? '—'}
+                to="/dashboard/veloxverse/flight-bookings?tab=all"
               />
             </>
           )}

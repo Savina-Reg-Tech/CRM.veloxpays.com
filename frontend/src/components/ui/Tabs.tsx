@@ -32,7 +32,7 @@ export function Tabs({ defaultValue, value, onChange, children, className }: Tab
 
 export function TabsList({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex gap-1 overflow-x-auto border-b border-gray-200', className)}>
+    <div className={cn('flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200', className)}>
       {children}
     </div>
   )

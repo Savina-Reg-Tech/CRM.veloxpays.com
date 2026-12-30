@@ -41,6 +41,16 @@ import type { Lead } from '@/features/forms/types'
 import { useVVEsimDetail } from '../hooks/useVVEsim'
 import { formatDate, formatDateTime, statusBadgeVariant, type CardCharge } from '../utils'
 import {
+  cabinLabel,
+  flightBookingPath,
+  flightStatusMeta,
+  moneyIn,
+  paymentStateChip,
+  reviewReasonInfo,
+  travellersLabel,
+} from '../flightBookings'
+import { cancellationStatusMeta } from '../flightCancellations'
+import {
   formatCentsIn,
   formatVisitDate,
   isWalkIn,
@@ -57,6 +67,7 @@ import type {
   AdminBillingLineItem,
   AdminTransferBooking,
   ClubMembershipDetail,
+  FlightBookingRow,
   LoungeVisit,
   VVAdminUserDetail,
   VVSupportTicket,
@@ -461,6 +472,72 @@ export function LoungePaymentCard({ li }: { li: AdminBillingLineItem }) {
 }
 
 // ── Pick & Drop (VeloxAssist transfers) ─────────────────────────────
+
+export function FlightBookingCard({ f }: { f: FlightBookingRow }) {
+  const status = flightStatusMeta(f.status)
+  const pay = paymentStateChip(f)
+  const cancellation = f.cancellation && cancellationStatusMeta(f.cancellation.status)
+  // The customer's own total; the airline's fare for bookings made before it was recorded.
+  const total = f.pricing?.approved ?? f.pricing?.airline ?? f.fare
+  const card = f.pricing?.card
+  const review = f.needsReview ? reviewReasonInfo(f.reviewReason) : null
+  return (
+    <ExpandableCard
+      icon={Plane}
+      tint="bg-indigo-50 text-indigo-600"
+      title={
+        <>
+          {f.origin} <span className="text-gray-400">→</span> {f.destination}
+        </>
+      }
+      status={
+        <>
+          <Badge variant={status.variant}>{status.label}</Badge>
+          {pay && <Badge variant={pay.variant}>{pay.label}</Badge>}
+          {cancellation && <Badge variant={cancellation.variant}>{cancellation.label}</Badge>}
+          {f.needsReview && <Badge variant="warning">Needs review</Badge>}
+        </>
+      }
+      subtitle={
+        <span className="flex flex-wrap gap-x-3">
+          <span className="break-all font-mono">{f.orderNo}</span>
+          <span>
+            {formatVisitDate(f.departureDate)}
+            {f.returnDate ? ` – ${formatVisitDate(f.returnDate)}` : ' · one way'}
+          </span>
+          {f.airline && <span>{f.airline}</span>}
+          <span>PNR {f.pnr || '—'}</span>
+        </span>
+      }
+      amount={
+        <DualAmount
+          amount={total.amountCents / 100}
+          currency={total.currency}
+          cardChargeAmount={card ? card.amountCents / 100 : null}
+          cardChargeCurrency={card?.currency ?? null}
+        />
+      }
+      fullViewHref={flightBookingPath(f.orderNo)}
+      fullViewLabel="Open flight booking"
+    >
+      {review && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{review.label}{review.check ? ` — ${review.check}` : ''}</p>}
+      <DetailGroup title="Flight">
+        <Field icon={Plane} label="Airline">{f.airline}{f.airlineCode ? ` (${f.airlineCode})` : ''}</Field>
+        <Field label="Cabin">{cabinLabel(f.cabinClass)}</Field>
+        <Field icon={Users} label="Travellers">{travellersLabel(f.travellers)}</Field>
+        <Field icon={CalendarDays} label="Booked on">{formatDateTime(f.createdAt)}</Field>
+      </DetailGroup>
+      <DetailGroup title="Payment & references">
+        <Field icon={Receipt} label="Airline fare">{moneyIn(f.pricing?.airline ?? f.fare)}</Field>
+        <Field label="Paid by customer">{f.pricing?.payment ? moneyIn(f.pricing.payment) : null}</Field>
+        <Field label="Charged to card">{card ? moneyIn(card) : null}</Field>
+        <Field icon={Hash} label="PNR">{f.pnr}</Field>
+        <Field icon={Hash} label="TravelFusion booking ID">{f.tfBookingId}</Field>
+        <Field label="Supplier">{f.supplier}</Field>
+      </DetailGroup>
+    </ExpandableCard>
+  )
+}
 
 export function TransferCard({ t, cardCharge }: { t: AdminTransferBooking; cardCharge?: CardCharge }) {
   const travellers = t.adults + t.children + t.infants

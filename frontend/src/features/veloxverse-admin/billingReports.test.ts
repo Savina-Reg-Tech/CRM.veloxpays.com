@@ -20,6 +20,8 @@ describe('billing report helpers', () => {
     expect(orderLink({ service: 'LOUNGE_VISIT', orderNo: 'LNG-1', visitId: 'v 1' })).toBe('/dashboard/veloxverse/lounge-bookings/v%201')
     expect(orderLink({ service: 'LOUNGE_VISIT', orderNo: null, visitId: null })).toBeNull()
     expect(orderLink({ service: 'TRANSFER', orderNo: 'TRF-1', visitId: null })).toBe('/dashboard/veloxverse/transfers?orderNo=TRF-1')
+    expect(orderLink({ service: 'FLIGHT_BOOKING', orderNo: 'FLT-1', visitId: null })).toBe('/dashboard/veloxverse/flight-bookings/FLT-1')
+    expect(orderLink({ service: 'FLIGHT_CHANGE', orderNo: 'FLT-1', visitId: null })).toBe('/dashboard/veloxverse/flight-bookings/FLT-1')
     expect(orderLink({ service: 'CLUB_MEMBERSHIP', orderNo: 'CLB-1', visitId: null })).toBeNull()
   })
 

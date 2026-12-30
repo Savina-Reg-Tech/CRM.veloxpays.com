@@ -6,6 +6,8 @@ import { useVVClubMember } from '@/features/veloxverse-admin/hooks/useVVClub'
 import { useVVUserPoints } from '@/features/veloxverse-admin/hooks/useVVPoints'
 import { useVVAdminBillingActivity } from '@/features/veloxverse-admin/hooks/useVVBilling'
 import { useCardChargeByOrderNo } from '@/features/veloxverse-admin/hooks/useVVAnalytics'
+import { useVVCustomerFlights } from '@/features/veloxverse-admin/hooks/useVVFlightBookings'
+import { useVVCustomerLoungeVisits } from '@/features/veloxverse-admin/hooks/useVVLounge'
 import { useLeads } from '@/features/forms/hooks/useForms'
 import {
   buildVeloxVerseActivity,
@@ -23,6 +25,9 @@ export function useVeloxVerseCustomerProfile(userId: string | null, email?: stri
   const clubQuery = useVVClubMember(userId ?? undefined)
   const pointsQuery = useVVUserPoints(userId ?? undefined)
   const billingQuery = useVVAdminBillingActivity(userId ?? undefined)
+  // Same rule: a failed read shows on its own tab, not as a broken page.
+  const flightsQuery = useVVCustomerFlights(userId ?? undefined)
+  const loungeQuery = useVVCustomerLoungeVisits(userId ?? undefined, email)
   const cardChargeByOrderNo = useCardChargeByOrderNo()
 
   const normalizedEmail = email?.trim().toLowerCase() ?? ''
@@ -59,13 +64,15 @@ export function useVeloxVerseCustomerProfile(userId: string | null, email?: stri
       buildVeloxVerseActivity({
         detail: detailQuery.data,
         transfers,
+        flights: flightsQuery.data,
+        loungeVisits: loungeQuery.data,
         tickets,
         leads,
         clubMemberships,
         billingItems: billingQuery.data?.items,
         cardChargeByOrderNo,
       }),
-    [detailQuery.data, transfers, tickets, leads, clubMemberships, billingQuery.data, cardChargeByOrderNo]
+    [detailQuery.data, transfers, flightsQuery.data, loungeQuery.data, tickets, leads, clubMemberships, billingQuery.data, cardChargeByOrderNo]
   )
 
   const pendingCount = useMemo(() => countPendingActivity(activity), [activity])
@@ -78,6 +85,8 @@ export function useVeloxVerseCustomerProfile(userId: string | null, email?: stri
 
   return {
     detail: detailQuery.data,
+    flightsQuery,
+    loungeQuery,
     transfers,
     tickets,
     leads,

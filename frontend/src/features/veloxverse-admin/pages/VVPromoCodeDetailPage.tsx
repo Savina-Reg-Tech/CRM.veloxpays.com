@@ -24,6 +24,7 @@ import { useToast } from '@/app/providers/ToastProvider'
 import { formatMoney } from '@/lib/utils'
 import { useVVPromo, useVVPromoStats, useVVPromoUsages, useVVUpdatePromo } from '../hooks/useVVPromo'
 import { vvPromoService } from '../vvAdminService'
+import { auditError } from '../audit'
 import { ANALYTICS_CURRENCIES, formatDate, formatDateTime, timeAgo } from '../utils'
 import {
   USAGE_SERVICE_OPTIONS,
@@ -622,7 +623,7 @@ export default function VVPromoCodeDetailPage() {
       showToast({
         type: 'error',
         title: 'Error',
-        message: err instanceof Error ? err.message : 'Could not update promo code',
+        message: auditError(err, 'Could not update promo code').message,
       })
     }
   }

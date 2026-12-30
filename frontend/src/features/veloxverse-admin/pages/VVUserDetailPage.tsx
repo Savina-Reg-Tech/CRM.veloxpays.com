@@ -14,6 +14,7 @@ import {
   Landmark,
   LifeBuoy,
   Mail,
+  Plane,
   Receipt,
   Scale,
   Smartphone,
@@ -48,7 +49,7 @@ import {
   vvUserControls,
 } from '../userAccess'
 import type { VVUserRole } from '../types'
-import { useVVCustomerLoungeVisits } from '../hooks/useVVLounge'
+import { flightStatusMeta } from '../flightBookings'
 import VVUserAvatar from '../components/VVUserAvatar'
 import { apiErrorMessage, cardChargeForPayment, formatDate, ownCardCharge } from '../utils'
 import { useCardChargeByOrderNo } from '../hooks/useVVAnalytics'
@@ -57,6 +58,7 @@ import {
   ClubMembershipCard,
   EmptyState,
   EsimOrderCard,
+  FlightBookingCard,
   FormLeadCard,
   LoungePaymentCard,
   LoungeVisitCard,
@@ -184,8 +186,8 @@ function Loading({ label }: { label?: string }) {
 
 // ── Page ───────────────────────────────────────────────────────────
 
-type TabKey = 'all' | 'esim' | 'lounge' | 'assist' | 'club' | 'payments' | 'support' | 'forms' | 'activity'
-const TAB_KEYS: TabKey[] = ['all', 'esim', 'lounge', 'assist', 'club', 'payments', 'support', 'forms', 'activity']
+type TabKey = 'all' | 'esim' | 'lounge' | 'assist' | 'flights' | 'club' | 'payments' | 'support' | 'forms' | 'activity'
+const TAB_KEYS: TabKey[] = ['all', 'esim', 'lounge', 'assist', 'flights', 'club', 'payments', 'support', 'forms', 'activity']
 
 export default function VVUserDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -213,7 +215,8 @@ export default function VVUserDetailPage() {
   // payment, ticket and form request tied to this account (reached from VV Users and from
   // Customers' "View more" on a VeloxVerse row).
   const profile = useVeloxVerseCustomerProfile(data?.user.id ?? null, data?.user.email)
-  const loungeQuery = useVVCustomerLoungeVisits(data?.user.id, data?.user.email)
+  const { loungeQuery, flightsQuery } = profile
+  const flights = flightsQuery.data ?? []
   const cardChargeByOrderNo = useCardChargeByOrderNo()
 
   const billingItems = useMemo(() => profile.billing?.items ?? [], [profile.billing])
@@ -244,6 +247,10 @@ export default function VVUserDetailPage() {
   const upcomingLounge = loungeVisits.filter(
     (v) => v.status === 'confirmed' && v.visitDate && new Date(v.visitDate) >= new Date(new Date().toDateString())
   ).length
+  const today = new Date()
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-')
+  const upcomingFlights = flights.filter((f) => f.status === 'SUCCEEDED' && (f.returnDate ?? f.departureDate) >= todayKey).length
+  const flightCount = flightsQuery.isLoading ? '…' : flightsQuery.isError ? '—' : flights.length
   const activeTransfers = profile.transfers.filter((t) => ['PENDING', 'CONFIRMED', 'APPROVED'].includes(t.status)).length
   const openTickets = profile.tickets.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length
   const activeClub = profile.clubMemberships.find((m) => m.status === 'ACTIVE')
@@ -518,7 +525,7 @@ export default function VVUserDetailPage() {
           )}
 
           {/* ── Service overview: click to jump to that service's bookings ── */}
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
             <ServiceTile icon={Wifi} tint="bg-blue-50 text-blue-600" label="eSIM orders" count={data.orders.length} active={tab === 'esim'} onClick={() => goTo('esim')} />
             <ServiceTile
               icon={Armchair}
@@ -537,6 +544,15 @@ export default function VVUserDetailPage() {
               hint={activeTransfers ? `${activeTransfers} active` : undefined}
               active={tab === 'assist'}
               onClick={() => goTo('assist')}
+            />
+            <ServiceTile
+              icon={Plane}
+              tint="bg-violet-50 text-violet-600"
+              label="Flights"
+              count={flightCount}
+              hint={upcomingFlights ? `${upcomingFlights} upcoming` : undefined}
+              active={tab === 'flights'}
+              onClick={() => goTo('flights')}
             />
             <ServiceTile icon={Crown} tint="bg-yellow-50 text-yellow-600" label="VeloxClub" count={profile.clubMemberships.length} hint={activeClub ? 'Active member' : undefined} active={tab === 'club'} onClick={() => goTo('club')} />
             <ServiceTile icon={LifeBuoy} tint="bg-rose-50 text-rose-600" label="Support tickets" count={profile.tickets.length} hint={openTickets ? `${openTickets} open` : undefined} active={tab === 'support'} onClick={() => goTo('support')} />
@@ -566,6 +582,7 @@ export default function VVUserDetailPage() {
                     <TabsTrigger value="esim" className="shrink-0">eSIM ({data.orders.length})</TabsTrigger>
                     <TabsTrigger value="lounge" className="shrink-0">Lounge &amp; benefits ({loungeCount})</TabsTrigger>
                     <TabsTrigger value="assist" className="shrink-0">Pick &amp; Drop ({profile.transfers.length})</TabsTrigger>
+                    <TabsTrigger value="flights" className="shrink-0">Flights ({flightCount})</TabsTrigger>
                     <TabsTrigger value="club" className="shrink-0">VeloxClub ({profile.clubMemberships.length})</TabsTrigger>
                     <TabsTrigger value="payments" className="shrink-0">Payments ({billingItems.length})</TabsTrigger>
                     <TabsTrigger value="support" className="shrink-0">Support ({profile.tickets.length})</TabsTrigger>
@@ -657,6 +674,26 @@ export default function VVUserDetailPage() {
                               />
                             ))}
                           </CardList>
+                        </>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="flights" className="space-y-3">
+                      {flightsQuery.isLoading ? (
+                        <Loading label="Loading flights…" />
+                      ) : flightsQuery.isError ? (
+                        <p className="py-4 text-center text-sm text-red-600">Could not load this customer&rsquo;s flights.</p>
+                      ) : flights.length === 0 ? (
+                        <EmptyState icon={Plane} text="No flight bookings." />
+                      ) : (
+                        <>
+                          <StatusChips statuses={flights.map((f) => flightStatusMeta(f.status).label)} value={statusFilter} onChange={setStatusFilter} />
+                          <CardList>
+                            {filterByStatus(flights, statusFilter, (f) => flightStatusMeta(f.status).label).map((f) => (
+                              <FlightBookingCard key={f.orderNo} f={f} />
+                            ))}
+                          </CardList>
+                          {flights.length >= 100 && <p className="text-center text-xs text-gray-500">Showing the latest 100 flights.</p>}
                         </>
                       )}
                     </TabsContent>

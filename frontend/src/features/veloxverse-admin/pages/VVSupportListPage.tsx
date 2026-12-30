@@ -29,18 +29,42 @@ const STATUSES: VVSupportStatus[] = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'
 const PRIORITIES: VVSupportPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
 const CATEGORIES: VVSupportCategory[] = ['BILLING', 'TECHNICAL', 'ACCOUNT', 'ESIM', 'OTHER']
 
-const TYPE_LABEL: Record<VVAdminSearchResult['type'], string> = {
+const TYPE_LABEL: Record<string, string> = {
   TICKET: 'Support ticket',
   ESIM: 'eSIM order',
   LOUNGE: 'Lounge visit',
   BENEFIT: 'Benefit booking',
+  TRANSFER: 'Pick & Drop',
+  FLIGHT: 'Flight booking',
 }
 
-const TYPE_TINT: Record<VVAdminSearchResult['type'], string> = {
+const TYPE_TINT: Record<string, string> = {
   TICKET: 'bg-rose-50 text-rose-600',
   ESIM: 'bg-sky-50 text-sky-600',
   LOUNGE: 'bg-violet-50 text-violet-600',
   BENEFIT: 'bg-amber-50 text-amber-600',
+  TRANSFER: 'bg-orange-50 text-orange-600',
+  FLIGHT: 'bg-indigo-50 text-indigo-600',
+}
+
+/** Where a search result opens; null for a type this CRM has no page for. */
+function resultLink(r: VVAdminSearchResult): string | null {
+  const id = encodeURIComponent(r.id)
+  switch (r.type) {
+    case 'TICKET':
+      return `/dashboard/veloxverse/support/${id}`
+    case 'ESIM':
+      return `/dashboard/veloxverse/esim-orders/${id}`
+    case 'LOUNGE':
+    case 'BENEFIT':
+      return `/dashboard/veloxverse/lounge-bookings/${id}`
+    case 'TRANSFER':
+      return `/dashboard/veloxverse/transfers?orderNo=${id}`
+    case 'FLIGHT':
+      return `/dashboard/veloxverse/flight-bookings/${id}`
+    default:
+      return null
+  }
 }
 
 /** URGENT → danger, HIGH → warning, MEDIUM → info, LOW → neutral. */
@@ -82,7 +106,7 @@ function CaseSearch() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && run()}
-            placeholder="Search by Case ID (e.g. TKT-ANSHUMAN-2026-000001)"
+            placeholder="Case ID, order number or flight PNR"
             leftIcon={<Search className="h-4 w-4" />}
           />
         </div>
@@ -111,25 +135,26 @@ function CaseSearch() {
                   <div className="min-w-0">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${TYPE_TINT[r.type]}`}
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${TYPE_TINT[r.type] ?? 'bg-gray-100 text-gray-600'}`}
                       >
-                        {TYPE_LABEL[r.type]}
+                        {TYPE_LABEL[r.type] ?? r.type}
                       </span>
                       <span className="min-w-0 truncate font-mono text-xs text-indigo-600">
                         {r.caseId ?? '—'}
                       </span>
                     </div>
-                    <p className="truncate text-sm text-gray-900">{r.subject}</p>
+                    <p className="truncate text-sm text-gray-900">{r.title}</p>
                   </div>
                   <span className="shrink-0 text-xs capitalize text-gray-500">
                     {r.status.toLowerCase().replace(/_/g, ' ')}
                   </span>
                 </div>
               )
-              return r.type === 'TICKET' ? (
+              const to = resultLink(r)
+              return to ? (
                 <Link
                   key={`${r.type}-${r.id}`}
-                  to={`/dashboard/veloxverse/support/${r.id}`}
+                  to={to}
                   className="block transition-opacity hover:opacity-80"
                 >
                   {row}

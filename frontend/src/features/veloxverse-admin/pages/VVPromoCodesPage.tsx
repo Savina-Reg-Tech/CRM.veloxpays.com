@@ -12,8 +12,20 @@ import { Card } from '@/components/ui/Card'
 import { useToast } from '@/app/providers/ToastProvider'
 import { useVVPromoCodes, useVVCreatePromo, useVVUpdatePromo } from '../hooks/useVVPromo'
 import { vvPromoService } from '../vvAdminService'
+import { auditError } from '../audit'
 import { ANALYTICS_CURRENCIES } from '../utils'
-import { SERVICE_OPTIONS, serviceLabel, discountLabel, formatUsdCents, isPromoExpired, savingsByCurrencyLabel } from '../promo'
+import {
+  SERVICE_OPTIONS,
+  serviceLabel,
+  discountLabel,
+  endOfDayIso,
+  flightDatesError,
+  formatUsdCents,
+  isPromoExpired,
+  isoToDateInput,
+  savingsByCurrencyLabel,
+  startOfDayIso,
+} from '../promo'
 import { formatMoney } from '@/lib/utils'
 import type { PromoCode, PromoCodeStats, PromoDiscountType, CreatePromoCodeInput, PromoCurrencyAmount } from '../types'
 
@@ -68,7 +80,9 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
   const [maxUsesPerUser, setMaxUsesPerUser] = useState(
     promo ? (promo.maxUsesPerUser != null ? String(promo.maxUsesPerUser) : '') : '1'
   )
-  const [expiresAt, setExpiresAt] = useState(promo?.expiresAt ? promo.expiresAt.slice(0, 10) : '')
+  // Local calendar dates (YYYY-MM-DD).
+  const [startsOn, setStartsOn] = useState(isoToDateInput(promo?.startsAt))
+  const [expiresOn, setExpiresOn] = useState(isoToDateInput(promo?.expiresAt))
   const [amounts, setAmounts] = useState<Record<string, AmountDraft>>(() =>
     Object.fromEntries(
       OVERRIDE_CURRENCIES.map((c) => {
@@ -78,6 +92,9 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
     )
   )
   const [error, setError] = useState<string | null>(null)
+
+  const forFlights = services.includes('FLIGHT')
+  const uncappedFlightDiscount = forFlights && discountType === 'PERCENTAGE' && !(Number(maxDiscount) > 0)
 
   const toggleService = (s: string) =>
     setServices((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]))
@@ -96,6 +113,11 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
     const maxCents = discountType === 'PERCENTAGE' ? inputToCents(maxDiscount) : null
     if (Number.isNaN(minCents) || Number.isNaN(maxCents)) {
       setError('Amounts must be numbers of 0 or more.')
+      return
+    }
+    const datesError = flightDatesError(services, startsOn, expiresOn)
+    if (datesError) {
+      setError(datesError)
       return
     }
 
@@ -128,7 +150,8 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
       currencyAmounts,
       maxUses: maxUses ? Number(maxUses) : editing ? null : undefined,
       maxUsesPerUser: maxUsesPerUser ? Number(maxUsesPerUser) : editing ? null : undefined,
-      expiresAt: expiresAt ? new Date(expiresAt).toISOString() : editing ? null : undefined,
+      startsAt: startsOn ? startOfDayIso(startsOn) : editing ? null : undefined,
+      expiresAt: expiresOn ? endOfDayIso(expiresOn) : editing ? null : undefined,
     }
 
     try {
@@ -147,7 +170,7 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
       showToast({
         type: 'error',
         title: 'Error',
-        message: err instanceof Error ? err.message : editing ? 'Could not update promo code' : 'Could not create promo code',
+        message: auditError(err, editing ? 'Could not update promo code' : 'Could not create promo code').message,
       })
     }
   }
@@ -217,8 +240,24 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
           />
         </div>
         <div>
-          {fieldLabel('Expires on')}
-          <Input className="text-base sm:text-sm" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+          {fieldLabel(forFlights ? 'Starts on (required for flights)' : 'Starts on')}
+          <Input
+            className="text-base sm:text-sm"
+            type="date"
+            value={startsOn}
+            onChange={(e) => setStartsOn(e.target.value)}
+            aria-label="Starts on"
+          />
+        </div>
+        <div>
+          {fieldLabel(forFlights ? 'Expires on (required for flights)' : 'Expires on')}
+          <Input
+            className="text-base sm:text-sm"
+            type="date"
+            value={expiresOn}
+            onChange={(e) => setExpiresOn(e.target.value)}
+            aria-label="Expires on"
+          />
         </div>
       </div>
 
@@ -230,6 +269,7 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
               key={value}
               type="button"
               onClick={() => toggleService(value)}
+              aria-pressed={services.includes(value)}
               className={`rounded-full border px-3 py-1 text-sm transition-colors ${
                 services.includes(value)
                   ? 'border-indigo-500 bg-indigo-50 text-indigo-600'
@@ -345,7 +385,16 @@ export function PromoForm({ promo, onClose }: { promo?: PromoCode; onClose: () =
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {uncappedFlightDiscount && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          No maximum discount: the percentage applies to the whole fare, most of which goes to the airline.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
     </form>
   )
 }
@@ -386,7 +435,7 @@ function PromoRow({ promo }: { promo: PromoCode }) {
       showToast({
         type: 'error',
         title: 'Error',
-        message: err instanceof Error ? err.message : 'Could not update promo code',
+        message: auditError(err, 'Could not update promo code').message,
       })
     }
   }
