@@ -11,6 +11,7 @@ import { useToast } from '@/app/providers/ToastProvider'
 import { auditError } from '../audit'
 import { Banner } from '../components/pickdrop-emails/PdUI'
 import CancellationPanel from '../components/flights/CancellationPanel'
+import AirlineChangePanel from '../components/flights/AirlineChangePanel'
 import ChangePanel from '../components/flights/ChangePanel'
 import ResolveFlightDialog from '../components/flights/ResolveFlightDialog'
 import {
@@ -26,6 +27,7 @@ import {
   reviewReasonInfo,
   travellersLabel,
   type ResolveOutcome,
+  legNotes,
 } from '../flightBookings'
 import { PROMO_REFUND_NOTE, cancellationStatusMeta, flightCancellationPath, openCancellation } from '../flightCancellations'
 import { flexiBenefits } from '../flightFlexi'
@@ -326,6 +328,9 @@ function Booking({ booking }: { booking: FlightBookingDetail }) {
               <span className="block text-xs font-normal text-gray-500">
                 {[f.departs, f.arrives].map((t) => t?.replace('-', ' ') ?? '—').join(' → ')}
               </span>
+              {legNotes(f).map((note) => (
+                <span key={note} className="block text-xs font-medium text-amber-700">{note}</span>
+              ))}
             </Row>
           ))}
           <Row label="Airline">
@@ -522,6 +527,8 @@ function Detail({ orderNo }: { orderNo: string }) {
           )}
 
           {booking.resolution && <Resolution resolution={booking.resolution} />}
+
+          <AirlineChangePanel orderNo={booking.orderNo} />
 
           <ChangePanel booking={booking} />
 

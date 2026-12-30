@@ -117,6 +117,13 @@ export const STEP_LABEL: Record<string, string> = {
   dragonpass_order_outcome_unknown: 'DragonPass did not answer — customer refunded, check DragonPass',
   dragonpass_orphan_order_cancelled: 'Stray DragonPass booking cancelled automatically',
   dragonpass_orphan_order: 'Unknown DragonPass booking — check',
+  search_poll_timeout: 'Flight search closed before every airline answered',
+  search_no_airline_answered: 'Flight search: no airline answered',
+  airline_change_found: 'The airline changed or cancelled a flight',
+  airline_change_shared: 'Airline change shown to the customer',
+  airline_change_answered: 'Customer answered an airline change',
+  airline_change_closed: 'Airline change closed by staff',
+  airline_update_stuck: 'Airline change could not be read',
 }
 
 /** What staff have to do for a step, shown with the event. Only steps that need a person. */
@@ -125,6 +132,12 @@ export const STEP_STAFF_ACTION: Record<string, string> = {
     'The customer was refunded, but the booking may still exist at DragonPass under our order number (metadata.clientUserId). Look it up in the DragonPass portal and cancel it.',
   dragonpass_orphan_order:
     'DragonPass reported a booking we cannot tie to any order (or could not cancel). Check it in the DragonPass portal (metadata.dragonpassOrderId).',
+  search_no_airline_answered:
+    'The customer was told airlines are not responding, not that there are no flights. One search is usually a short glitch. If it keeps happening, contact Travelfusion with the airline names and error codes in the metadata.',
+  airline_change_found: 'Open Airline changes and look up the reference in the metadata.',
+  airline_change_answered: 'Open Airline changes to see what the customer wants, and settle it with the airline if it is still open.',
+  airline_update_stuck:
+    'The airline changed something on this booking, but Travelfusion could not tell us what after several tries. Look the booking up in Travelfusion and contact the customer if needed.',
   refund_failed: 'The refund could not be made automatically. Refund the customer manually in the Mint portal.',
   payment_amount_mismatch:
     'Mint charged the card, but not for what the order asked. Find the charge in the Mint portal by the payment’s provider reference and refund it there.',

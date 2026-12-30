@@ -31,6 +31,7 @@ import {
   CalendarClock,
   TabletSmartphone,
   BellRing,
+  PlaneLanding,
 } from 'lucide-react'
 import type { NavItem, UserRole } from '@/types'
 
@@ -55,6 +56,7 @@ const VV_ITEMS: NavItem[] = [
   { label: 'Pick & Drop Emails', path: '/dashboard/veloxverse/pickdrop/emails', icon: MailCheck,   section: 'VeloxVerse services', badge: 'pickdropEmails' },
   { label: 'Flight bookings', path: '/dashboard/veloxverse/flight-bookings', icon: Plane,       section: 'VeloxVerse services', badge: 'flightReview' },
   { label: 'Flight cancellations', path: '/dashboard/veloxverse/flight-cancellations', icon: PlaneTakeoff, section: 'VeloxVerse services', badge: 'flightCancellations' },
+  { label: 'Airline changes', path: '/dashboard/veloxverse/flight-airline-changes', icon: PlaneLanding, section: 'VeloxVerse services', badge: 'airlineChanges' },
   { label: 'Date changes', path: '/dashboard/veloxverse/flight-changes', icon: CalendarClock, section: 'VeloxVerse services', badge: 'flightChanges' },
   // Customers
   { label: 'App Users',       path: '/dashboard/veloxverse/users',           icon: UserRound,   section: 'Customers' },

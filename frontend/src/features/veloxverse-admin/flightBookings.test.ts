@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  legNotes,
   EMPTY_RESOLVE_FORM,
   flightBookingPath,
   flightStatusMeta,
@@ -176,5 +177,18 @@ describe('labels', () => {
 
   it('encodes the order number in the path', () => {
     expect(flightBookingPath('FLT 1/2')).toBe('/dashboard/veloxverse/flight-bookings/FLT%201%2F2')
+  })
+})
+
+describe('legNotes', () => {
+  const leg = { direction: 'outward' as const, flightNumber: '1', origin: 'SYD', destination: 'SIN', departs: null, arrives: null }
+  it('says nothing for a non-stop flight, and names each same-plane stop', () => {
+    expect(legNotes(leg)).toEqual([])
+    expect(legNotes({ ...leg, stopsOnTheWay: [{ airport: 'DRW', minutes: 45 }, {}], mayStayOnPlane: true })).toEqual([
+      'Stops in DRW for 45 min · same plane',
+      'Stops once on the way · same plane',
+      'May not need to change planes in SIN',
+    ])
+    expect(legNotes({ ...leg, otherStops: [{ name: 'Alice Springs' }] })).toEqual(['Stops in Alice Springs · same plane'])
   })
 })

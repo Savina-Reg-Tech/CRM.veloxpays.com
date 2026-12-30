@@ -345,6 +345,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   },
 
   {
+    id: 'flight-airline-changes',
+    section: 'VeloxVerse services',
+    title: 'Flights changed by the airline',
+    summary: 'Settle flights an airline changed or cancelled after booking.',
+    page: '/dashboard/veloxverse/flight-airline-changes',
+    keywords: ['flight', 'airline', 'schedule', 'change', 'cancelled', 'delay', 'time', 'travelfusion'],
+    steps: [
+      'Open Airline changes. "Open" lists everything waiting for the customer or for staff, oldest first. Flights leaving within 48 hours are in red. The red number in the menu is how many wait for staff.',
+      'A small change (under 60 minutes, same day and airports) is only for information. For a big change or a cancelled flight the customer is asked what they want. "Unclear" ones are never shown to the customer: check them with TravelFusion or the airline.',
+      'Settle it with the airline first. To cancel or move the booking, open it in Flight bookings and use the cancellation or date change there.',
+      'Then use "Record what was agreed". It only keeps a record: it never cancels, changes or refunds anything.',
+    ],
+    links: [{ label: 'Airline changes', to: '/dashboard/veloxverse/flight-airline-changes' }],
+  },
+
+  {
     id: 'flight-changes',
     section: 'VeloxVerse services',
     title: 'Flight date changes',

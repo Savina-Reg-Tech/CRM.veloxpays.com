@@ -4,6 +4,7 @@ import type { NavItem } from '@/types'
 import { usePickdropBadge } from '@/features/veloxverse-admin/hooks/usePickdropEmails'
 import { useFlightReviewBadge } from '@/features/veloxverse-admin/hooks/useVVFlightBookings'
 import { useCancellationBadge } from '@/features/veloxverse-admin/hooks/useVVFlightCancellations'
+import { useAirlineChangeBadge } from '@/features/veloxverse-admin/hooks/useVVAirlineChanges'
 import { useChangeBadge } from '@/features/veloxverse-admin/hooks/useVVFlightChanges'
 import { navTarget } from '@/features/onboarding/targets'
 
@@ -55,6 +56,12 @@ function FlightChangesBadge({ collapsed }: { collapsed: boolean }) {
   return <CountBadge total={total} label={`${total} need action`} collapsed={collapsed} />
 }
 
+/** Changes made by airlines that wait on staff. */
+function AirlineChangesBadge({ collapsed }: { collapsed: boolean }) {
+  const total = useAirlineChangeBadge()
+  return <CountBadge total={total} label={`${total} need action`} collapsed={collapsed} />
+}
+
 export default function SidebarNavItem({ item, collapsed = false, onClick }: Props) {
   const Icon = item.icon
 
@@ -87,6 +94,7 @@ export default function SidebarNavItem({ item, collapsed = false, onClick }: Pro
           {item.badge === 'pickdropEmails' && <PickdropEmailsBadge collapsed={collapsed} />}
           {item.badge === 'flightReview' && <FlightReviewBadge collapsed={collapsed} />}
           {item.badge === 'flightCancellations' && <FlightCancellationsBadge collapsed={collapsed} />}
+          {item.badge === 'airlineChanges' && <AirlineChangesBadge collapsed={collapsed} />}
           {item.badge === 'flightChanges' && <FlightChangesBadge collapsed={collapsed} />}
         </>
       )}

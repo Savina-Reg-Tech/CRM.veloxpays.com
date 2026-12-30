@@ -39,6 +39,8 @@ import VVFlightBookingsPage from '@/features/veloxverse-admin/pages/VVFlightBook
 import VVFlightBookingDetailPage from '@/features/veloxverse-admin/pages/VVFlightBookingDetailPage'
 import VVFlightCancellationsPage from '@/features/veloxverse-admin/pages/VVFlightCancellationsPage'
 import VVFlightCancellationDetailPage from '@/features/veloxverse-admin/pages/VVFlightCancellationDetailPage'
+import VVAirlineChangesPage from '@/features/veloxverse-admin/pages/VVAirlineChangesPage'
+import VVAirlineChangeDetailPage from '@/features/veloxverse-admin/pages/VVAirlineChangeDetailPage'
 import VVFlightChangesPage from '@/features/veloxverse-admin/pages/VVFlightChangesPage'
 import VVFlightChangeDetailPage from '@/features/veloxverse-admin/pages/VVFlightChangeDetailPage'
 import VVPromoCodesPage from '@/features/veloxverse-admin/pages/VVPromoCodesPage'
@@ -142,6 +144,8 @@ export const appRoutes: RouteObject[] = [
               { path: '/dashboard/veloxverse/flight-bookings/:orderNo', element: <VVFlightBookingDetailPage /> },
               { path: '/dashboard/veloxverse/flight-cancellations',          element: <VVFlightCancellationsPage /> },
               { path: '/dashboard/veloxverse/flight-cancellations/:reference', element: <VVFlightCancellationDetailPage /> },
+              { path: '/dashboard/veloxverse/flight-airline-changes', element: <VVAirlineChangesPage /> },
+              { path: '/dashboard/veloxverse/flight-airline-changes/:reference', element: <VVAirlineChangeDetailPage /> },
               { path: '/dashboard/veloxverse/flight-changes',          element: <VVFlightChangesPage /> },
               { path: '/dashboard/veloxverse/flight-changes/:reference', element: <VVFlightChangeDetailPage /> },
               // ── Pick & Drop customer emails (ViaTovia inbox → VeloxVerse emails) ──

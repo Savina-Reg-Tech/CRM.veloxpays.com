@@ -2595,6 +2595,18 @@ export interface FlightLeg {
   /** Local airport time, "dd/mm/yyyy-hh:mm". */
   departs: string | null
   arrives: string | null
+  /** Landings within this flight, on the same plane. The airline may leave any detail out. */
+  stopsOnTheWay?: FlightStop[]
+  /** On a direction's first flight: same-plane stops the airline doesn't tie to one of its flights. */
+  otherStops?: FlightStop[]
+  /** Before the next flight the passenger may not have to change planes. */
+  mayStayOnPlane?: boolean
+}
+
+export interface FlightStop {
+  airport?: string
+  name?: string
+  minutes?: number
 }
 
 export interface FlightPayment {
@@ -2794,6 +2806,65 @@ export interface FlightChange {
   staffNote: string | null
   handledBy: string | null
   history: CancellationHistoryEntry[]
+}
+
+// ── Changes and cancellations made by airlines ──────────────────────
+export type AirlineChangeSeverity = 'MINOR' | 'MAJOR' | 'CANCELLED' | 'REVIEW'
+export type AirlineChangeStatus = 'INFO' | 'WAITING_CUSTOMER' | 'WAITING_STAFF' | 'DONE' | 'SUPERSEDED'
+export type AirlineChangeOutcome = 'ACCEPTED_WITH_AIRLINE' | 'FLIGHTS_CHANGED' | 'CANCELLED_WITH_AIRLINE' | 'NO_ACTION_NEEDED'
+
+export interface AirlineChange {
+  id: string
+  reference: string
+  severity: AirlineChangeSeverity
+  status: AirlineChangeStatus
+  reasons: string[]
+  before: FlightLeg[]
+  after: FlightLeg[]
+  /** The flights first booked, once the airline changed them. */
+  originalFlights: FlightLeg[] | null
+  airlineStatus: string | null
+  airlineActions: { required: boolean; options: { type: string; remarks: string[] }[] } | null
+  foundAt: string
+  /** When the customer could first see it; null = not told. */
+  sharedAt: string | null
+  emailStatus: string
+  customer: { choice: 'ACCEPT' | 'CHANGE' | 'CANCEL' | null; note: string | null; answeredAt: string | null }
+  staff: { outcome: AirlineChangeOutcome | null; note: string | null; handledBy: string | null; handledAt: string | null }
+  history: CancellationHistoryEntry[]
+  orderNo: string | null
+  bookingStatus: string | null
+  route: string | null
+  departureDate: string | null
+  airline: string | null
+  supplier: string | null
+  pnr: string | null
+  tfBookingReference: string | null
+  /** Only on the detail: off, read (staff only) or on. */
+  mode?: string
+}
+
+export interface AirlineChangeListData {
+  rows: AirlineChange[]
+  total: number
+  page: number
+  limit: number
+  mode: string
+}
+
+export interface AirlineChangeListParams {
+  /** Only `true` is accepted: waiting for the customer or staff, oldest first. */
+  open?: true
+  severity?: AirlineChangeSeverity
+  status?: AirlineChangeStatus
+  orderNo?: string
+  page?: number
+  limit?: number
+}
+
+export interface CloseAirlineChangeInput {
+  outcome: AirlineChangeOutcome
+  note: string
 }
 
 export interface FlightChangeListData {

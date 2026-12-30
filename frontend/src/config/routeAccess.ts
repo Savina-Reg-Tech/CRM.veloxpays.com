@@ -47,6 +47,8 @@ const GUARDED_PATHS: Record<keyof typeof ROUTE_ROLES, readonly string[]> = {
     '/dashboard/veloxverse/flight-bookings/:orderNo',
     '/dashboard/veloxverse/flight-cancellations',
     '/dashboard/veloxverse/flight-cancellations/:reference',
+    '/dashboard/veloxverse/flight-airline-changes',
+    '/dashboard/veloxverse/flight-airline-changes/:reference',
     '/dashboard/veloxverse/flight-changes',
     '/dashboard/veloxverse/flight-changes/:reference',
     '/dashboard/veloxverse/pickdrop/emails',

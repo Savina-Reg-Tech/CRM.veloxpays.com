@@ -95,6 +95,14 @@
     "super_admin",
     "admin"
   ],
+  "/dashboard/veloxverse/flight-airline-changes": [
+    "super_admin",
+    "admin"
+  ],
+  "/dashboard/veloxverse/flight-airline-changes/:reference": [
+    "super_admin",
+    "admin"
+  ],
   "/dashboard/veloxverse/flight-changes": [
     "super_admin",
     "admin"

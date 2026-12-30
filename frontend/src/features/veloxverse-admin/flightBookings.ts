@@ -5,6 +5,7 @@ import type {
   FlightBookingDetail,
   FlightBookingRow,
   FlightBookingStatus,
+  FlightLeg,
   FlightMoney,
   FlightPassenger,
   FlightPayment,
@@ -231,4 +232,13 @@ export function resolvedToast(booking: FlightBookingDetail): { type: 'success' |
     title: 'Marked as failed — refund pending',
     message: `The refund for ${booking.orderNo} is not issued yet. VeloxVerse keeps retrying it.`,
   }
+}
+
+/** What happens on the way, for staff: same-plane stops, and a change that may not need a new plane. */
+export function legNotes(leg: FlightLeg): string[] {
+  const stops = [...(leg.stopsOnTheWay ?? []), ...(leg.otherStops ?? [])].map((s) => {
+    const where = s.airport ?? s.name
+    return `Stops ${where ? `in ${where}` : 'once on the way'}${s.minutes ? ` for ${s.minutes} min` : ''} · same plane`
+  })
+  return leg.mayStayOnPlane ? [...stops, `May not need to change planes in ${leg.destination}`] : stops
 }

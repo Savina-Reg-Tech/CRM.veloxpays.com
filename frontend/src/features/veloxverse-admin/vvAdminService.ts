@@ -1,6 +1,6 @@
 import api from '@/lib/axios'
 import type {
-  FlightChange, FlightChangeListData, FlightChangeListParams, QuoteFlightChangeInput, CompleteFlightChangeInput, OpenFlightChangeInput,
+  FlightChange, FlightChangeListData, FlightChangeListParams, AirlineChange, AirlineChangeListData, AirlineChangeListParams, CloseAirlineChangeInput, QuoteFlightChangeInput, CompleteFlightChangeInput, OpenFlightChangeInput,
   AnalyticsOverview, RevenueSeries, GrowthSeries, PopularPackagesResult,
   RecentActivity, RecentActivityPage, OrderStats, CustomerSpendingResult, CardCharges,
   AdminOrderRow, AdminOrderDetail, VVPagination, EsimCancelResult,
@@ -479,6 +479,25 @@ export const vvFlightChangeService = {
   /** Staff open one for a customer who phoned. */
   async open(orderNo: string, input: OpenFlightChangeInput) {
     const { data } = await api.post<VVResponse<FlightChange>>(`${TRAVEL}/flight-bookings/${encodeURIComponent(orderNo)}/change-request`, input)
+    return data.data
+  },
+}
+
+// ── Changes and cancellations made by airlines ──────────────────────
+const airlineChangeUrl = (reference: string) => `${TRAVEL}/airline-changes/${encodeURIComponent(reference)}`
+
+export const vvAirlineChangeService = {
+  async list(params: AirlineChangeListParams = {}) {
+    const { data } = await api.get<VVResponse<AirlineChangeListData>>(`${TRAVEL}/airline-changes`, { params: cleanParams(params) })
+    return data.data
+  },
+  async get(reference: string) {
+    const { data } = await api.get<VVResponse<AirlineChange>>(airlineChangeUrl(reference))
+    return data.data
+  },
+  /** Records what was agreed with the airline. Moves no money and changes no ticket. */
+  async close(reference: string, input: CloseAirlineChangeInput) {
+    const { data } = await api.post<VVResponse<AirlineChange>>(`${airlineChangeUrl(reference)}/close`, input)
     return data.data
   },
 }

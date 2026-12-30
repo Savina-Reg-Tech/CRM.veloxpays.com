@@ -16,6 +16,8 @@ import {
   serviceLabel,
   severityVariant,
   splitHttpStatus,
+  stepLabel,
+  stepStaffAction,
   stuckDetailEntries,
   supplierLabel,
   utcTitle,
@@ -317,5 +319,13 @@ describe('bodies', () => {
     expect(isTruncatedBody({ a: 1 })).toBe(false)
     expect(textBody({ text: '<html>' })).toBe('<html>')
     expect(textBody({ text: 'x', other: 1 })).toBeNull()
+  })
+})
+
+describe('flight searches the airlines did not answer', () => {
+  it('are worded for staff, with what to do', () => {
+    expect(stepLabel('search_no_airline_answered')).toBe('Flight search: no airline answered')
+    expect(stepLabel('search_poll_timeout')).toBe('Flight search closed before every airline answered')
+    expect(stepStaffAction('search_no_airline_answered')).toMatch(/contact Travelfusion/)
   })
 })

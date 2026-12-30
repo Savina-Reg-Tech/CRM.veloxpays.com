@@ -37,6 +37,7 @@ export const NAV_TOUR_COPY: Record<string, string> = {
   '/dashboard/veloxverse/pickdrop/emails': 'Turn ViaTovia emails into customer emails: review the draft, then send or discard. The red number is what needs action.',
   '/dashboard/veloxverse/flight-bookings': 'Flights that need a person to check them with TravelFusion or the airline. The red number is how many are waiting.',
   '/dashboard/veloxverse/flight-cancellations': 'Flight cancellation requests: cancel with the airline, then record what they decided. The red number is how many need action.',
+  '/dashboard/veloxverse/flight-airline-changes': 'Flights the airline changed or cancelled after booking: see what the customer wants, settle it with the airline, then close it. The red number is how many wait for staff.',
   '/dashboard/veloxverse/flight-changes': 'Customers asking for new flight dates: send the airline\'s price, then make the change once it is paid. The red number is how many need action.',
   '/dashboard/veloxverse/users': 'VeloxVerse accounts and guests: spending, bookings, block, role and Country (current residency).',
   '/dashboard/veloxverse/support': 'Customer support tickets: find a case, reply and resolve.',
